@@ -46,7 +46,7 @@ function createParticles() {
 }
 
 function draw() {
-    if (!running || !canvas || !context) return;
+    if (!running || document.hidden || !canvas || !context) return;
 
     context.clearRect(0, 0, width, height);
     const motionScale = reducedMotion?.matches ? 0 : 1;
@@ -87,7 +87,16 @@ function draw() {
         }
     }
 
-    frame = requestAnimationFrame(draw);
+    if (!reducedMotion?.matches) frame = requestAnimationFrame(draw);
+}
+
+function onReducedMotionChange() {
+    if (reducedMotion?.matches) {
+        cancelAnimationFrame(frame);
+        draw();
+    } else if (running && !document.hidden) {
+        frame = requestAnimationFrame(draw);
+    }
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -130,6 +139,7 @@ export function startMotion() {
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
+    reducedMotion.addEventListener("change", onReducedMotionChange);
     frame = requestAnimationFrame(draw);
 }
 
@@ -142,6 +152,7 @@ export function stopMotion() {
     window.removeEventListener("resize", resize);
     window.removeEventListener("pointermove", onPointerMove);
     document.removeEventListener("visibilitychange", onVisibilityChange);
+    reducedMotion?.removeEventListener("change", onReducedMotionChange);
     canvas?.remove();
     canvas = undefined;
     context = null;
