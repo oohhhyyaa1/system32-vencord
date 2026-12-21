@@ -1,15 +1,17 @@
 # System32 Ultimate
 
-A cyberpunk-anime and futuristic OS-inspired visual plugin for Vencord, evolving the original System32 theme.
+A REZE-inspired cyberpunk anime launch dashboard and animated interface for Vencord.
 
 ## Features
 
-- Private Vencord userplugin, no official integration required.
-- Cyberpunk red and cyan visual accents.
-- Animated particle constellation with pointer parallax.
-- Subtle grid, scanline, hover, and interface effects.
+- Full-screen REZE dashboard opens automatically when Discord starts.
+- Click **ENTER DISCORD** in the lower-right panel to reveal Discord's normal view.
+- Double-tap **Space** to toggle between the dashboard and Discord. The shortcut is ignored while typing in text fields.
+- Live local clock, date, calendar, status panels, and animated audio-style visualizer.
+- Cyberpunk red interface styling with subtle motion, scanlines, and pointer-reactive particles.
 - Reduced-motion support and hidden-tab animation pause.
-- Native Canvas rendering, with no extra runtime npm dependencies.
+- Native Canvas and CSS animation, with no extra runtime npm dependencies.
+- Dashboard and event listeners are cleaned up when the plugin is disabled.
 
 ## Install on Windows
 
@@ -31,6 +33,8 @@ Follow the [official Vencord custom plugin guide](https://docs.vencord.dev/insta
 vencord-plugin/
   system32/
     index.ts
+    dashboard.ts
+    dashboard.css
     motion.ts
     style.css
 install.bat
@@ -42,11 +46,11 @@ src/
   plugin/       # framework-neutral lifecycle adapter
 ```
 
-The actual Vencord runtime plugin is in `vencord-plugin/system32`. The older `src/` engine foundation is kept separate and is not imported by the Vencord plugin.
+The actual Vencord runtime plugin is in `vencord-plugin/system32`. The older `src/` engine foundation is kept separate and is not imported by the Vencord userplugin.
 
 ## Compatibility
 
-Vencord's internal APIs and Discord's CSS class names can change. Rebuild against the current Vencord source if an update breaks the plugin. This is a private custom build, not an official Vencord release.
+Vencord's internal APIs and Discord's generated CSS class names can change. Rebuild against the current Vencord source if an update breaks the plugin. This is a private custom build, not an official Vencord release.
 
 ## Credits
 
