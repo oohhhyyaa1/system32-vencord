@@ -1,40 +1,55 @@
-# System32 Anime
+# System32 Ultimate
 
-A dark anime-inspired theme for [Vencord](https://vencord.dev/) and [Equicord](https://github.com/Equicord/Equicord), based on [System24](https://github.com/refact0r/system24).
+A hybrid cyberpunk-anime and futuristic operating-system visual overhaul for Vencord and Equicord, evolving the original System32 Anime theme.
 
-## Previews
+## Current theme
 
-### Profile and direct message
+The existing `system32-vencord.theme.css` remains the CSS installation entry point and continues to use System24 as its base.
 
-![System32 Anime profile preview](./screenshots/system32-profile-preview.png)
+## Motion engine foundation
 
-### Friends view
+The new source architecture introduces:
 
-![System32 Anime friends preview](./screenshots/system32-friends-empty-preview.png)
+- **Three.js** for an ambient 3D particle field and pointer parallax.
+- **Anime.js** for motion-engine entrance animation.
+- A centralized System32 design-token layer.
+- A lifecycle adapter with idempotent start/stop behavior.
+- Reduced-motion, hidden-tab, and GPU-cost safeguards.
 
-## Features
+## Repository layout
 
-- Dark charcoal surfaces with muted red accents
-- Anime background image with gentle motion
-- Subtle hover effects for the Friends list and Add Friend button
-- Reduced-motion support
-- DM Mono typography
-- Custom System32 ASCII loading screen
+```
+system32-vencord.theme.css
+src/
+  motion/
+    engine.ts
+    tokens.css
+  plugin/
+    lifecycle.ts
+docs/
+  ARCHITECTURE.md
+package.json
+tsconfig.json
+```
+
+## Important: plugin integration status
+
+This repository began as a CSS-only theme. A CSS file cannot execute Three.js or Anime.js. Vencord plugins must be registered and bundled through a Vencord source build. The new motion engine and host lifecycle adapter are the reusable foundation; they are not yet a drop-in plugin install. See [the architecture notes](docs/ARCHITECTURE.md) before attempting to load the runtime.
 
 ## Installation
 
-1. Download [`system32-vencord.theme.css`](system32-vencord.theme.css).
-2. Put it in your Vencord or Equicord themes folder.
-3. In Discord, open **User Settings → Themes** and enable **System32 Anime**.
+For the existing CSS theme:
 
-The theme imports the base System24 stylesheet from the web, so that stylesheet must remain reachable for the theme to load fully. The background image is also loaded from an external URL.
+1. Download `system32-vencord.theme.css`.
+2. Put it in your Vencord or Equicord themes folder.
+3. Enable it in **User Settings → Themes**.
 
 ## Credits
 
-- Base theme: [System24 by refact0r](https://github.com/refact0r/system24)
+- Base theme: [System24](https://github.com/refact0r/system24)
 - Supported clients: [Vencord](https://vencord.dev/) and [Equicord](https://github.com/Equicord/Equicord)
-- Theme customization: Rayyan
+- Original theme and System32 customization: Rayyan
 
 ## License
 
-No license has been specified yet. Ask the author before reusing or redistributing this customization.
+No license has been specified. Ask the author before reusing or redistributing this customization.
