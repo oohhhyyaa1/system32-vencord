@@ -1,0 +1,135 @@
+:root {
+    --s32-bg: #09090d;
+    --s32-panel: rgba(17, 14, 21, .88);
+    --s32-red: #f04460;
+    --s32-red-hot: #ff6079;
+    --s32-cyan: #65d9e8;
+    --s32-text: #f2edf2;
+    --s32-muted: #a69ba8;
+    --s32-line: rgba(240, 68, 96, .24);
+    --s32-glow: 0 0 22px rgba(240, 68, 96, .16);
+}
+
+#app-mount {
+    isolation: isolate;
+}
+
+#app-mount::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: .16;
+    background-image:
+        linear-gradient(rgba(240, 68, 96, .09) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(240, 68, 96, .09) 1px, transparent 1px);
+    background-size: 46px 46px;
+    mask-image: linear-gradient(to bottom, black, transparent 82%);
+}
+
+#system32-motion-canvas {
+    mix-blend-mode: screen;
+    contain: strict;
+}
+
+#app-mount [class*="sidebar"] [class*="selected"],
+#app-mount [class*="side"] [aria-selected="true"] {
+    box-shadow: inset 3px 0 0 var(--s32-red), 0 0 18px rgba(240, 68, 96, .08);
+}
+
+#app-mount [class*="channel"],
+#app-mount [class*="container"],
+#app-mount [class*="members"],
+#app-mount [class*="peopleListItem"] {
+    transition:
+        background-color 220ms ease,
+        border-color 220ms ease,
+        box-shadow 220ms ease,
+        transform 220ms cubic-bezier(.2, .8, .2, 1);
+}
+
+#app-mount [class*="peopleListItem"]:hover,
+#app-mount [class*="channel"]:hover {
+    border-color: var(--s32-line);
+}
+
+#app-mount button,
+#app-mount [role="button"] {
+    transition:
+        filter 180ms ease,
+        box-shadow 180ms ease,
+        transform 180ms ease;
+}
+
+#app-mount button:hover,
+#app-mount [role="button"]:hover {
+    filter: brightness(1.08);
+}
+
+#app-mount [class*="membersWrap"],
+#app-mount [class*="chatContent"],
+#app-mount [class*="sidebarList"] {
+    backdrop-filter: blur(12px);
+}
+
+#app-mount [class*="message"]:hover {
+    background: linear-gradient(90deg, rgba(240, 68, 96, .055), transparent 70%);
+}
+
+#app-mount [class*="title"] {
+    text-shadow: 0 0 14px rgba(240, 68, 96, .13);
+}
+
+#app-mount [class*="bar"] [class*="barFill"] {
+    background: linear-gradient(90deg, var(--s32-red), var(--s32-cyan));
+    box-shadow: 0 0 12px rgba(240, 68, 96, .24);
+}
+
+#app-mount [class*="pill"] [class*="item"] {
+    border-radius: 3px;
+}
+
+#app-mount [class*="unread"],
+#app-mount [class*="mention"] {
+    box-shadow: 0 0 12px rgba(240, 68, 96, .18);
+}
+
+@keyframes s32-scanline {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(100vh); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #app-mount::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 4;
+        opacity: .045;
+        background: repeating-linear-gradient(
+            to bottom,
+            transparent 0,
+            transparent 3px,
+            rgba(255, 255, 255, .2) 4px
+        );
+        animation: s32-scanline 14s linear infinite;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #app-mount *,
+    #app-mount *::before,
+    #app-mount *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+    }
+
+    #system32-motion-canvas,
+    #app-mount::after {
+        display: none !important;
+    }
+}

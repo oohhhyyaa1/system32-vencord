@@ -1,40 +1,59 @@
-# System32 Anime
+# System32 Ultimate
 
-A dark anime-inspired theme for [Vencord](https://vencord.dev/) and [Equicord](https://github.com/Equicord/Equicord), based on [System24](https://github.com/refact0r/system24).
-
-## Previews
-
-### Profile and direct message
-
-![System32 Anime profile preview](./screenshots/system32-profile-preview.png)
-
-### Friends view
-
-![System32 Anime friends preview](./screenshots/system32-friends-empty-preview.png)
+A cyberpunk-anime and futuristic OS-inspired visual plugin for Vencord, evolving the original System32 theme.
 
 ## Features
 
-- Dark charcoal surfaces with muted red accents
-- Anime background image with gentle motion
-- Subtle hover effects for the Friends list and Add Friend button
-- Reduced-motion support
-- DM Mono typography
-- Custom System32 ASCII loading screen
+- Private Vencord userplugin, no official integration required.
+- Cyberpunk red and cyan visual accents.
+- Animated particle constellation with pointer parallax.
+- Subtle grid, scanline, hover, and interface effects.
+- Reduced-motion support and hidden-tab animation pause.
+- Native Canvas rendering, with no extra runtime npm dependencies.
 
-## Installation
+## Install on Windows
 
-1. Download [`system32-vencord.theme.css`](system32-vencord.theme.css).
-2. Put it in your Vencord or Equicord themes folder.
-3. In Discord, open **User Settings → Themes** and enable **System32 Anime**.
+1. Download this repository as a ZIP and extract it, or clone it.
+2. Double-click **install.bat**.
+3. Follow the prompts. The script checks Git, Node.js, and pnpm, clones Vencord if needed, copies System32 into `src/userplugins/system32`, installs dependencies, builds Vencord, and optionally launches the injector.
+4. Restart Discord.
+5. Open **User Settings → Vencord → Plugins** and enable **System32**.
 
-The theme imports the base System24 stylesheet from the web, so that stylesheet must remain reachable for the theme to load fully. The background image is also loaded from an external URL.
+See [Local installation](docs/LOCAL-INSTALL.md) for details and troubleshooting.
+
+## Manual installation
+
+Follow the [official Vencord custom plugin guide](https://docs.vencord.dev/installing/custom-plugins/). Copy only the contents of `vencord-plugin/system32` into Vencord's `src/userplugins/system32` directory, then run `pnpm install --frozen-lockfile`, `pnpm build`, and optionally `pnpm inject`.
+
+## Repository layout
+
+```
+vencord-plugin/
+  system32/
+    index.ts
+    motion.ts
+    style.css
+install.bat
+docs/
+  ARCHITECTURE.md
+  LOCAL-INSTALL.md
+src/
+  motion/       # standalone motion-engine research/foundation
+  plugin/       # framework-neutral lifecycle adapter
+```
+
+The actual Vencord runtime plugin is in `vencord-plugin/system32`. The older `src/` engine foundation is kept separate and is not imported by the Vencord plugin.
+
+## Compatibility
+
+Vencord's internal APIs and Discord's CSS class names can change. Rebuild against the current Vencord source if an update breaks the plugin. This is a private custom build, not an official Vencord release.
 
 ## Credits
 
-- Base theme: [System24 by refact0r](https://github.com/refact0r/system24)
-- Supported clients: [Vencord](https://vencord.dev/) and [Equicord](https://github.com/Equicord/Equicord)
-- Theme customization: Rayyan
+- Base theme inspiration: [System24](https://github.com/refact0r/system24)
+- Plugin host: [Vencord](https://vencord.dev/)
+- Original System32 theme customization: Rayyan
 
 ## License
 
-No license has been specified yet. Ask the author before reusing or redistributing this customization.
+No license has been specified. Ask the author before reusing or redistributing this customization.
