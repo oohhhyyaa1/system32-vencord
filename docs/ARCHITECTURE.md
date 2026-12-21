@@ -2,36 +2,46 @@
 
 ## Goals
 
-- Preserve the existing System24-based theme and its Vencord/Equicord CSS installation path.
-- Add an isolated, lifecycle-managed motion layer using Three.js and Anime.js.
-- Keep Discord's React-owned DOM intact. The motion layer is decorative and must not intercept input.
-- Support reduced motion, hidden-tab suspension, bounded pixel ratio, and deterministic cleanup.
+- Preserve the original System24-based CSS theme.
+- Provide a private, locally buildable Vencord userplugin.
+- Keep Discord's React-owned DOM intact. Decorative effects must not intercept input.
+- Support reduced motion, hidden-tab suspension, bounded rendering cost, and deterministic cleanup.
 
-## Layers
+## Runtime plugin
 
-1. **Theme layer**: `system32-vencord.theme.css` remains the installation entry point for CSS customization.
-2. **Token layer**: `src/motion/tokens.css` centralizes System32 colors, glass surfaces, glow, and timing values.
-3. **Motion engine**: `src/motion/engine.ts` owns a single transparent Three.js canvas, particle geometry, pointer parallax, resize handling, and rendering lifecycle. Anime.js handles the canvas entrance transition.
-4. **Host adapter**: `src/plugin/lifecycle.ts` exposes idempotent start/stop functions. A Vencord/Equicord plugin entry point must call these from its plugin lifecycle.
+The actual Vencord plugin lives in `vencord-plugin/system32/`:
 
-## Important integration boundary
+1. `index.ts` registers the plugin through Vencord's `definePlugin` API.
+2. `style.css` is imported as a managed Vencord stylesheet and enabled/disabled with the plugin lifecycle.
+3. `motion.ts` creates a lightweight Canvas 2D particle field with pointer parallax. It uses browser APIs only and adds no third-party runtime dependency.
+4. The plugin's `start()` and `stop()` methods own stylesheet and animation lifecycle.
 
-A CSS theme cannot execute JavaScript. Vencord plugins are built into the Vencord source build and are not activated merely by placing a TypeScript file beside a theme. This repository currently contains only a CSS theme, so the host-specific plugin registration/build integration is a separate step that must target the exact Vencord or Equicord version in use.
+The plugin is installed as a private userplugin under Vencord's `src/userplugins/system32` directory. It does not need official repository integration.
 
-Do not advertise the motion engine as installable until that adapter is registered, bundled, and tested in the target client. The current adapter is the reusable runtime boundary, not a finished Vencord plugin manifest.
+## Installer
+
+The root `install.bat`:
+
+- Checks Git, Node.js, and pnpm/Corepack.
+- Clones Vencord if the selected source directory does not exist.
+- Copies the plugin folder into `src/userplugins/system32`.
+- Installs Vencord dependencies and runs its build.
+- Optionally starts `pnpm inject` so the user can choose the Discord installation to patch.
+
+It does not silently update an existing Vencord checkout, terminate Discord, or select an installation on the user's behalf.
+
+## Standalone motion research
+
+The `src/motion` and `src/plugin` folders preserve the earlier Three.js/Anime.js prototype and framework-neutral lifecycle adapter. They are not imported by the production Vencord userplugin. This separation keeps the installable plugin compatible with Vencord's own dependency graph.
 
 ## Performance and safety
 
-- Transparent canvas uses low-power WebGL and a capped device pixel ratio.
-- Particle count and frame rate are configurable.
+- Canvas uses a bounded particle count and a capped pixel ratio is not needed for Canvas 2D.
 - Rendering pauses while the document is hidden.
-- Reduced-motion users receive a static low-motion state.
+- Reduced-motion users receive a static particle field, and the canvas is hidden by the stylesheet.
 - The canvas has `pointer-events: none` and `aria-hidden`.
-- `stop()` removes listeners, observers, animation frames, geometry, materials, renderer, and canvas.
+- `stopMotion()` removes listeners, observers, animation frames, and the canvas.
 
-## Planned modules
+## Compatibility boundary
 
-- Discord surface and typography refinements in the existing theme.
-- Navigation, chat, profile, member list, and modal interaction presets.
-- Optional interaction hooks for route changes and message events, implemented only through supported Vencord APIs.
-- Settings for intensity, particle density, glow, and performance mode.
+Vencord's internal APIs and Discord's generated CSS class names can change. The plugin should be rebuilt against the Vencord source version being used. The installer reports build failures rather than claiming a successful install. Custom plugins and custom Vencord builds are unsupported by Vencord maintainers.
