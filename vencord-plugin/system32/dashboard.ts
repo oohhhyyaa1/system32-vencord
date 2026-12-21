@@ -101,16 +101,8 @@ function makeDashboard() {
     return root;
 }
 
-function showDashboard() {
-    if (dashboard?.isConnected) {
-        dashboard.classList.remove("is-closing");
-        dashboard.classList.add("is-visible");
-        return;
-    }
-    window.clearTimeout(closeTimeout);
-    dashboard = makeDashboard();
-    document.body.appendChild(dashboard);
-    requestAnimationFrame(() => dashboard?.classList.add("is-visible"));
+function startLiveClock() {
+    window.clearInterval(clockInterval);
     updateLiveData();
     clockInterval = window.setInterval(() => {
         updateLiveData();
@@ -121,6 +113,20 @@ function showDashboard() {
         if (local) local.textContent = now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
         if (utc) utc.textContent = now.toISOString().slice(11, 16);
     }, 1000);
+}
+
+function showDashboard() {
+    window.clearTimeout(closeTimeout);
+    if (dashboard?.isConnected) {
+        dashboard.classList.remove("is-closing");
+        dashboard.classList.add("is-visible");
+        startLiveClock();
+        return;
+    }
+    dashboard = makeDashboard();
+    document.body.appendChild(dashboard);
+    requestAnimationFrame(() => dashboard?.classList.add("is-visible"));
+    startLiveClock();
 }
 
 function hideDashboard() {
