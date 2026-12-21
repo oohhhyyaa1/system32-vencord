@@ -1,0 +1,30 @@
+:root {
+  --s32-ink: #0b0a0d;
+  --s32-panel: rgba(19, 16, 21, 0.88);
+  --s32-panel-glass: rgba(24, 19, 25, 0.68);
+  --s32-red: #e43e53;
+  --s32-red-hot: #ff5268;
+  --s32-red-dim: rgba(228, 62, 83, 0.18);
+  --s32-white: #f4edf0;
+  --s32-muted: #9c9098;
+  --s32-line: rgba(228, 62, 83, 0.24);
+  --s32-glow: 0 0 24px rgba(228, 62, 83, 0.18);
+  --s32-motion-fast: 160ms;
+  --s32-motion-normal: 280ms;
+  --s32-motion-slow: 700ms;
+}
+
+#app-mount {
+  isolation: isolate;
+}
+
+#system32-motion-layer {
+  mix-blend-mode: screen;
+  contain: strict;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #system32-motion-layer {
+    display: none !important;
+  }
+}
