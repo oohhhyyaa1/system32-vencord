@@ -43,31 +43,39 @@ if errorlevel 1 (
     exit /b 1
 )
 
-where corepack >nul 2>nul
+where pnpm >nul 2>nul
 if errorlevel 1 (
-    echo [ERROR] Corepack was not found. Reinstall Node.js LTS with
-    echo         Corepack enabled, then run this installer again.
-    pause
-    exit /b 1
+    echo [INFO] pnpm was not found. Trying Corepack...
+    where corepack >nul 2>nul
+    if not errorlevel 1 (
+        call corepack enable
+        if not errorlevel 1 call corepack prepare pnpm@latest --activate
+    )
 )
 
 where pnpm >nul 2>nul
 if errorlevel 1 (
-    echo [INFO] pnpm was not found. Enabling it through Corepack...
-    call corepack enable
+    echo [INFO] Corepack did not provide pnpm. Trying npm global install...
+    where npm >nul 2>nul
     if errorlevel 1 (
-        echo [ERROR] Could not enable Corepack. Try running this script
-        echo         from an Administrator terminal, or install pnpm:
-        echo         https://pnpm.io/installation
+        echo [ERROR] npm is missing. Repair your Node.js installation.
         pause
         exit /b 1
     )
-    call corepack prepare pnpm@latest --activate
+    call npm install --global pnpm
     if errorlevel 1 (
-        echo [ERROR] Could not activate pnpm.
+        echo [ERROR] Could not install pnpm.
+        echo         You may need an Administrator terminal.
         pause
         exit /b 1
     )
+)
+
+where pnpm >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] pnpm is still unavailable. Check your PATH and retry.
+    pause
+    exit /b 1
 )
 
 echo [OK] Git, Node.js, and pnpm are available.
