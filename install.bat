@@ -130,7 +130,7 @@ if exist "%PLUGIN_DEST%" (
 )
 
 if not exist "%PLUGIN_DEST%" mkdir "%PLUGIN_DEST%"
-robocopy "%PLUGIN_SOURCE%" "%PLUGIN_DEST%" /E /NFL /NDL /NJH /NJS /NP
+robocopy "%PLUGIN_SOURCE%" "%PLUGIN_DEST%" /MIR /NFL /NDL /NJH /NJS /NP
 set "COPY_RESULT=!ERRORLEVEL!"
 if !COPY_RESULT! GEQ 8 (
     echo [ERROR] Failed to copy System32 plugin files.
