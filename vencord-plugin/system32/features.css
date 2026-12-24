@@ -146,33 +146,6 @@
 #reze-dashboard.reze-no-glow * { text-shadow: none !important; filter: none !important; box-shadow: none !important; }
 #reze-dashboard.reze-no-motion *, #reze-dashboard.reze-no-motion *::before,
 #reze-dashboard.reze-no-motion *::after { animation: none !important; transition: none !important; }
-@media (max-width: 1000px) {
-    #reze-dashboard .reze-layout {
-        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: none; grid-auto-rows: minmax(170px, auto);
-        grid-template-areas: "hero audio" "hero activity" "eyes eyes" "calendar log" "links enter" "world resources" "city city";
-        overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
-    }
-    #reze-dashboard .reze-city { display: block; }
-    #reze-dashboard .reze-terminal { font-size: 10px; }
-    #reze-dashboard .reze-panel-head { height: 24px; }
-    #reze-dashboard .reze-log-body, #reze-dashboard .reze-eye-art,
-    #reze-dashboard .reze-city-art, #reze-dashboard .reze-discord-mark,
-    #reze-dashboard .reze-resources .reze-data-lines { height: calc(100% - 24px); }
-    #reze-dashboard .reze-link-grid { height: calc(100% - 40px); }
-    #reze-dashboard .reze-hero { min-height: 340px; }
-}
-@media (max-width: 600px) {
-    #reze-dashboard .reze-layout {
-        grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(160px, auto);
-        grid-template-areas: "hero" "audio" "activity" "calendar" "eyes" "log" "enter" "links" "world" "city" "resources";
-    }
-    #reze-dashboard .reze-hero { min-height: 330px; }
-    #reze-dashboard .reze-top-status span, #reze-dashboard .reze-footer-date,
-    #reze-dashboard .reze-footer small { display: none; }
-    #reze-dashboard .reze-footer { flex-wrap: wrap; height: auto; min-height: 25px; }
-    #reze-dashboard .reze-command-trigger { font-size: 8px; }
-}
 @media (prefers-reduced-motion: reduce) {
     #reze-dashboard *, #reze-dashboard *::before, #reze-dashboard *::after {
         animation: none !important; transition: none !important;
@@ -200,13 +173,4 @@
     align-self: flex-start; margin: 4px 9px; padding: 4px 8px; cursor: pointer;
     color: var(--reze-muted); background: #1b1018; border: 1px solid var(--reze-line);
     font: 500 10px "Inter", "Segoe UI", sans-serif;
-}
-@media (min-width: 1001px) {
-    #reze-dashboard.reze-focus-layout .reze-layout {
-        grid-template-areas:
-            "hero hero hero hero audio audio audio activity activity calendar calendar calendar"
-            "hero hero hero hero eyes eyes eyes eyes enter enter enter enter"
-            "links links links links log log log log enter enter enter enter"
-            "world world world world city city city city resources resources resources resources";
-    }
 }

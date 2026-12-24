@@ -37,8 +37,8 @@ function makeDashboard() {
     root.innerHTML = `
       <div class="reze-noise"></div>
       <header class="reze-topline">
-        <div class="reze-brand"><span class="reze-brand-mark">R</span><div><b>REZE</b><small>ULTIMATE INTERFACE // 01.0.0</small></div></div>
-        <div class="reze-top-status"><i></i> SYSTEM ONLINE <span>LOCAL SESSION</span></div>
+        <div class="reze-brand"><span class="reze-brand-mark">R</span><div><b>REZE</b><small>ULTIMATE INTERFACE // 1.0.1</small></div></div>
+        <div class="reze-top-status"><i></i> DASHBOARD ACTIVE <span>LOCAL SESSION</span></div>
         <button class="reze-minimize" type="button" aria-label="Open Discord" data-enter>×</button>
       </header>
       <main class="reze-layout">
@@ -47,9 +47,7 @@ function makeDashboard() {
           <div class="reze-hero-art" role="img" aria-label="Dark anime portrait with red eyes"></div>
         </section>
         <section class="reze-panel reze-audio">
-          <div class="reze-panel-head"><span>02 / AUDIO VISUALIZER</span><span>LIVE</span></div>
-          <div class="reze-audio-body"><div class="reze-album"><span>REZE</span></div><div class="reze-track"><small>NOW PLAYING // AMBIENCE</small><b>Silence in the Red</b><span>LOCAL INTERFACE SOUNDTRACK</span><div class="reze-wave">${Array.from({length:42},(_,i)=>`<i style="--h:${12+((i*17)%35)}px;--d:${(i%9)*.08}s"></i>`).join("")}</div></div></div>
-          <div class="reze-audio-foot"><span>◀</span><span class="reze-play">Ⅱ</span><span>▶</span><div class="reze-volume"><i></i></div><small>VISUAL</small></div>
+          <div class="reze-panel-head"><span>02 / AUDIO</span></div>
         </section>
         <section class="reze-panel reze-activity">
           <div class="reze-panel-head"><span>03 / DISCORD</span><span>CLIENT</span></div>
@@ -63,7 +61,7 @@ function makeDashboard() {
         </section>
         <section class="reze-panel reze-log">
           <div class="reze-panel-head"><span>05 / SYSTEM LOG</span><span>BOOT SEQUENCE</span></div>
-          <div class="reze-log-body"><div class="reze-log-art"><div class="reze-log-eye">◉</div><span>REZE // CORE</span></div><div class="reze-terminal"><p><i>&gt;&gt;</i> Initializing Reze Interface...</p><p><i>&gt;&gt;</i> Loading modules</p><p class="indent">Core System ............. <b>[ OK ]</b></p><p class="indent">UI Engine ............... <b>[ OK ]</b></p><p class="indent">Motion Service .......... <b>[ OK ]</b></p><p class="indent">Audio Visualizer ........ <b>[ OK ]</b></p><p class="indent">Discord Bridge .......... <b>[ OK ]</b></p><p class="indent">Theme Engine ............ <b>[ OK ]</b></p><p class="terminal-good">&gt;&gt; All systems operational</p><p class="terminal-good">&gt;&gt; Welcome back.</p><p class="terminal-access">&gt;&gt; ACCESS GRANTED</p></div></div>
+          <div class="reze-log-body"><div class="reze-log-art"><div class="reze-log-eye">◉</div><span>REZE // CORE</span></div><div class="reze-terminal" role="log" aria-label="Session log"></div></div>
         </section>
         <section class="reze-panel reze-links">
           <div class="reze-panel-head"><span>06 / QUICK ACCESS</span><span>SHORTCUTS</span></div>
@@ -95,10 +93,10 @@ function makeDashboard() {
         </section>
         <section class="reze-panel reze-resources">
           <div class="reze-panel-head"><span>10 / RESOURCES</span><span>LOCAL</span></div>
-          <div class="reze-data-lines"><div><span>CPU THREADS</span><b data-cpu>—</b></div><div><span>JS HEAP</span><b data-mem>—</b></div><div><span>NETWORK</span><b data-network>—</b></div><div><span>UPTIME</span><b data-uptime>00:00:00</b></div></div>
+          <div class="reze-data-lines"><div><span>CPU THREADS</span><b data-cpu>—</b></div><div><span>JS HEAP</span><b data-mem>—</b></div><div><span>HEAP LIMIT</span><b data-heap-limit>—</b></div><div><span>BROWSER NETWORK</span><b data-network>—</b></div><div><span>PLUGIN UPTIME</span><b data-uptime>00:00:00</b></div></div>
         </section>
       </main>
-      <footer class="reze-footer"><span>REZE INTERFACE <small>ALL SYSTEMS OPERATIONAL</small></span><span>CPU <b data-cpu>—</b></span><span>MEM <b data-mem>—</b></span><span>NETWORK <b data-network>—</b></span><span>UPTIME <b data-uptime>00:00:00</b></span><span class="reze-footer-date">EST. 2026</span></footer>
+      <footer class="reze-footer"><span>REZE INTERFACE <small>LOCAL WORKSPACE</small></span><span>CPU <b data-cpu>—</b></span><span>JS HEAP <b data-mem>—</b></span><span>NET <b data-network>—</b></span><span>UPTIME <b data-uptime>00:00:00</b></span><span class="reze-footer-date">EST. 2026</span></footer>
     `;
     root.querySelectorAll("[data-enter]").forEach(button => button.addEventListener("click", hideDashboard));
     root.querySelector("[data-settings]")?.addEventListener("click", () => {
@@ -126,9 +124,10 @@ function startLiveClock() {
         const mem = dashboard.querySelectorAll<HTMLElement>("[data-mem]");
         const cpu = dashboard.querySelectorAll<HTMLElement>("[data-cpu]");
         const network = dashboard.querySelectorAll<HTMLElement>("[data-network]");
-        const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+        const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
         cpu.forEach(el => el.textContent = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} THREADS` : "N/A");
         mem.forEach(el => el.textContent = memory ? `${Math.round(memory.usedJSHeapSize / 1048576)} MB` : "N/A");
+        dashboard.querySelectorAll<HTMLElement>("[data-heap-limit]").forEach(el => el.textContent = memory?.jsHeapSizeLimit ? `${Math.round(memory.jsHeapSizeLimit / 1048576)} MB` : "N/A");
         network.forEach(el => el.textContent = navigator.onLine ? "ONLINE" : "OFFLINE");
     };
     tick();
@@ -148,6 +147,7 @@ function showDashboard() {
     calendarDay = "";
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dashboard.setAttribute("role", "dialog");
+    dashboard.setAttribute("aria-modal", "true");
     dashboard.setAttribute("aria-label", "REZE dashboard");
     dashboard.tabIndex = -1;
     document.body.appendChild(dashboard);
@@ -174,7 +174,7 @@ function hideDashboard() {
 
 function isTypingTarget(target: EventTarget | null) {
     if (!(target instanceof HTMLElement)) return false;
-    return Boolean(target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']"));
+    return Boolean(target.closest("input, textarea, select, button, a, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='button']"));
 }
 
 export function startDashboard() {
@@ -182,6 +182,21 @@ export function startDashboard() {
     showDashboard();
     if (keyHandler) return;
     keyHandler = event => {
+        if (dashboard?.isConnected && !dashboard.classList.contains("is-closing")) {
+            if (document.querySelector(".reze-dialog[open]")) return;
+            if (event.key === "Escape") { event.preventDefault(); hideDashboard(); return; }
+            if (event.key === "Tab") {
+                const focusable = Array.from(dashboard.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex='0']"))
+                    .filter(el => el.getClientRects().length > 0);
+                if (!focusable.length) { event.preventDefault(); dashboard.focus(); return; }
+                const first = focusable[0], last = focusable[focusable.length - 1];
+                if (event.shiftKey && (document.activeElement === first || document.activeElement === dashboard) ||
+                    !event.shiftKey && document.activeElement === last) {
+                    event.preventDefault(); (event.shiftKey ? last : first).focus();
+                }
+                return;
+            }
+        }
         if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
         const now = performance.now();
         if (now - lastSpaceAt < 360) {

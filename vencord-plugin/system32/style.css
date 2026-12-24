@@ -123,3 +123,19 @@
         display: none !important;
     }
 }
+
+/* Opt-in Discord wallpaper. Keep popovers and message text on opaque surfaces. */
+html.reze-discord-background #app-mount {
+    background-image: linear-gradient(rgba(7, 5, 9, var(--reze-discord-dim)), rgba(7, 5, 9, var(--reze-discord-dim))), var(--reze-discord-image);
+    background-size: cover;
+    background-position: var(--reze-discord-position, center);
+    background-repeat: no-repeat;
+}
+html.reze-discord-background #app-mount :is([class^="app_"], [class^="appContainer_"], [class^="base_"], [class^="content_"], [class^="chat_"]) {
+    background-color: transparent;
+    background-image: none;
+}
+html.reze-discord-background #app-mount :is([class^="chatContent_"], [class^="sidebar_"], [class^="sidebarList_"], [class^="membersWrap_"], [class^="members_"], [class^="nowPlayingColumn_"], [class^="privateChannels_"], [class^="panels_"]) {
+    background-color: rgba(12, 8, 13, .48);
+    background-image: none;
+}

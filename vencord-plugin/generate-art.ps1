@@ -1,18 +1,22 @@
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 $art = @(
-    @{ file="jx566m.jpg"; key="portrait"; width=1920 },
-    @{ file="o556j5.jpg"; key="eye"; width=1920 },
-    @{ file="xez8p3.jpg"; key="eye-alt"; width=1920 },
-    @{ file="5gd977.jpg"; key="log"; width=1440 },
-    @{ file="3lk7o3.jpg"; key="main"; width=1920 },
-    @{ file="728lye.png"; key="city"; width=1920 },
-    @{ file="qzdogr.jpg"; key="album"; width=800 }
-    @{ file="p92d9m.jpg"; key="reze"; width=1920 },
-    @{ file="3z7xo3.jpg"; key="city-alt"; width=1920 }
+    @{ file="discord-wallpaper.jpg"; key="discord-wallpaper"; width=2400 },
+    @{ file="backiee-320739.jpg"; key="crimson-district"; width=1920 },
+    @{ file="red-eyes.png"; key="red-eyes"; width=1024 },
+    @{ file="black-hair.jpg"; key="black-hair"; width=1006 },
+    @{ file="jx566m.jpg"; key="portrait"; width=1600 },
+    @{ file="o556j5.jpg"; key="eye"; width=1600 },
+    @{ file="xez8p3.jpg"; key="eye-alt"; width=1600 },
+    @{ file="5gd977.jpg"; key="log"; width=1200 },
+    @{ file="3lk7o3.jpg"; key="main"; width=1600 },
+    @{ file="728lye.png"; key="city"; width=1600 },
+    @{ file="qzdogr.jpg"; key="album"; width=600 }
+    @{ file="p92d9m.jpg"; key="reze"; width=1600 },
+    @{ file="3z7xo3.jpg"; key="city-alt"; width=1600 }
 )
 $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq "image/jpeg"
-$css = "/* Generated from the source images in art/web. */`n#reze-dashboard {`n"
+$css = "/* Generated from the source images in art/web. */`n:root {`n"
 foreach ($entry in $art) {
     $image = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot ("art\web\" + $entry.file)))
     try {
@@ -25,7 +29,7 @@ foreach ($entry in $art) {
                 $graphics.DrawImage($image, 0, 0, $entry.width, $height)
             } finally { $graphics.Dispose() }
             $parameters = [Drawing.Imaging.EncoderParameters]::new(1)
-            $parameters.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]86)
+            $parameters.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]75)
             $stream = [IO.MemoryStream]::new()
             try {
                 $bitmap.Save($stream, $codec, $parameters)
@@ -58,12 +62,12 @@ $css += @"
 #reze-dashboard .reze-album span { visibility: hidden; }
 #reze-dashboard .reze-eye-art::before {
     content: ""; position: absolute; inset: 0;
-    background-image: linear-gradient(90deg, rgba(35,0,10,.23), transparent 35%, rgba(35,0,10,.23)), var(--art-eye);
+    background-image: linear-gradient(90deg, rgba(35,0,10,.23), transparent 35%, rgba(35,0,10,.23)), var(--reze-eye-primary, var(--art-eye));
     background-size: cover; background-position: center 48%;
     filter: hue-rotate(-22deg) saturate(1.25);
 }
 #reze-dashboard .reze-eyes.alternate .reze-eye-art::before {
-    background-image: var(--art-eye-alt); filter: sepia(.22) saturate(1.15);
+    background-image: var(--reze-eye-alternate, var(--art-eye-alt)); filter: sepia(.22) saturate(1.15);
 }
 @media (prefers-reduced-motion: no-preference) {
     @keyframes rezeEyeScan { from { transform: scale(1); } to { transform: scale(1.045); } }

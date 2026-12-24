@@ -120,15 +120,6 @@
     #reze-dashboard .reze-log-art::after { animation: rezeScan 7s ease-in-out infinite; }
     #reze-dashboard .reze-discord-mark svg { animation: rezePulse 4s ease-in-out infinite; }
 }
-@media (max-width: 760px) {
-    #reze-dashboard .reze-layout {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: repeat(6, minmax(0, 1fr));
-        grid-template-areas: "hero audio" "activity calendar" "eyes eyes" "log log" "links world" "enter resources";
-    }
-    #reze-dashboard .reze-city { display: none; }
-    #reze-dashboard .reze-footer-date, #reze-dashboard .reze-enter-hint { display: none; }
-}
 @media (max-height: 540px) {
     #reze-dashboard .reze-footer small, #reze-dashboard .reze-enter-hint, #reze-dashboard .reze-world-map { display: none; }
     #reze-dashboard .reze-terminal { line-height: 1.05; }

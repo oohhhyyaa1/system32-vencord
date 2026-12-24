@@ -15,8 +15,9 @@ export function startMotion(host: HTMLElement) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, 1, .1, 100);
     camera.position.z = 22;
-    const positions = new Float32Array(220 * 3);
-    for (let i = 0; i < 220; i++) {
+    const count = host.dataset.motion === "low" ? 60 : 160;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
         positions[i * 3] = (Math.random() - .5) * 44;
         positions[i * 3 + 1] = (Math.random() - .5) * 27;
         positions[i * 3 + 2] = (Math.random() - .5) * 12;

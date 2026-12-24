@@ -1,0 +1,83 @@
+#reze-dashboard {
+    --reze-bg: #070609;
+    --reze-panel: #120d12;
+    --reze-text: #f2e9ec;
+    --reze-muted: #bdabb4;
+    --reze-line: color-mix(in srgb, var(--reze-accent) 38%, transparent);
+    font-size: var(--reze-font-size, 13px);
+}
+#reze-dashboard .reze-topline { display: flex; align-items: center; gap: 10px; }
+#reze-dashboard .reze-top-status { margin-left: auto; }
+#reze-dashboard .reze-top-actions, #reze-dashboard .reze-player-options { display: flex; gap: 5px; align-items: center; }
+#reze-dashboard .reze-top-actions button, #reze-dashboard .reze-player-options button {
+    color: var(--reze-muted); background: #1b1018; border: 1px solid var(--reze-line);
+    padding: 4px 8px; border-radius: 3px; cursor: pointer; font: 500 11px "Inter", sans-serif;
+}
+#reze-dashboard .reze-player-options { padding: 3px 9px 6px; }
+#reze-dashboard .reze-expanded-cover {
+    height: min(36vh, 280px); background: #1b1018 var(--art-album) center / cover;
+    border: 1px solid var(--reze-line);
+}
+#reze-dashboard .reze-log-error { color: #ff7087; }
+#reze-dashboard .reze-log-warning { color: #eab76a; }
+#reze-dashboard .reze-top-actions { order: 2; }
+#reze-dashboard [aria-pressed="true"] { color: var(--reze-accent); border-color: var(--reze-accent); }
+#reze-dashboard .reze-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+#reze-dashboard .reze-panel-head button { padding: 3px 6px; }
+#reze-dashboard .reze-terminal { overflow: auto; font-size: clamp(10px, .75vw, 13px); }
+#reze-dashboard .reze-log-body { overflow: hidden; }
+#reze-dashboard .reze-layout > [hidden], #reze-dashboard [data-note-text][hidden] { display: none !important; }
+#reze-dashboard .reze-personal-list { padding: 8px; overflow: auto; }
+#reze-dashboard .reze-personal-list button {
+    display: block; width: 100%; text-align: left; padding: 7px; color: var(--reze-text);
+    background: #1b1018; border: 1px solid var(--reze-line); cursor: pointer; overflow-wrap: anywhere;
+}
+#reze-dashboard .reze-layout-editor .reze-list-row { cursor: grab; }
+#reze-dashboard .reze-layout-editor label { flex: 1; display: flex; align-items: center; gap: 5px; }
+#reze-dashboard .reze-command-list { max-height: 48vh; overflow: auto; }
+#reze-dashboard .reze-command-list small { color: var(--reze-accent); display: inline-block; min-width: 72px; }
+#reze-dashboard.reze-compact .reze-dialog-body { padding: 8px; }
+#reze-dashboard.reze-reduced *, #reze-dashboard.reze-reduced *::before, #reze-dashboard.reze-reduced *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+}
+#reze-dashboard .reze-hero-art::after, #reze-dashboard .reze-city-art::after {
+    opacity: var(--reze-scanline, .25);
+}
+#reze-dashboard.reze-custom-grid .reze-layout {
+    grid-template-areas: none; grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: none; grid-auto-rows: minmax(240px, 1fr);
+    overflow: auto; scrollbar-width: thin;
+}
+#reze-dashboard.reze-custom-grid .reze-layout > .reze-panel {
+    grid-area: auto; grid-column: span var(--widget-width, 3); min-height: 180px;
+}
+#reze-dashboard.reze-custom-grid .reze-hero, #reze-dashboard.reze-custom-grid .reze-enter { min-height: 240px; }
+@media (min-width: 1101px) and (min-height: 650px) {
+    #reze-dashboard .reze-layout { overflow: hidden; }
+}
+@media (max-width: 1100px), (max-height: 649px) {
+    #reze-dashboard .reze-layout, #reze-dashboard.reze-custom-grid .reze-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: none;
+        grid-template-rows: none; grid-auto-rows: 280px;
+        overflow: auto; scrollbar-width: thin; align-content: start;
+    }
+    #reze-dashboard .reze-layout > .reze-panel, #reze-dashboard.reze-custom-grid .reze-layout > .reze-panel {
+        grid-area: auto; grid-column: auto; min-height: 210px;
+    }
+    #reze-dashboard .reze-layout > .reze-hero, #reze-dashboard .reze-layout > .reze-enter {
+        min-height: 280px;
+    }
+    #reze-dashboard .reze-panel-head { height: 26px; font-size: 11px; }
+    #reze-dashboard .reze-log-body, #reze-dashboard .reze-eye-art, #reze-dashboard .reze-city-art,
+    #reze-dashboard .reze-discord-mark, #reze-dashboard .reze-resources .reze-data-lines { height: calc(100% - 26px); }
+    #reze-dashboard .reze-links .reze-link-grid { height: calc(100% - 26px); }
+}
+@media (max-width: 600px) {
+    #reze-dashboard .reze-layout, #reze-dashboard.reze-custom-grid .reze-layout { grid-template-columns: minmax(0, 1fr); }
+    #reze-dashboard .reze-top-status, #reze-dashboard .reze-footer-date, #reze-dashboard .reze-footer small,
+    #reze-dashboard .reze-brand small { display: none; }
+    #reze-dashboard .reze-top-actions { margin-left: auto; }
+    #reze-dashboard .reze-top-actions button { min-height: 30px; padding: 3px 5px; }
+    #reze-dashboard .reze-footer { flex-wrap: wrap; height: auto; min-height: 25px; }
+    #reze-dashboard .reze-panel-head button, #reze-dashboard .reze-player-controls button { min-height: 28px; }
+}

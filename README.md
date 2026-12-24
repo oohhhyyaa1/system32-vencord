@@ -11,8 +11,15 @@ A cinematic, crimson anime dashboard for Vencord. System32 opens inside Discord 
 - Ctrl+K command palette and persistent appearance and behavior settings.
 - Double-tap Space to toggle the dashboard outside text fields.
 - Reduced-motion support and a static fallback when WebGL is unavailable.
+- Layout presets, a draggable layout editor, widget visibility and widths, and saved custom layouts.
+- Local notes, notification history, event reminders while the dashboard is open, and categorized search.
+- Independent dashboard and Discord wallpapers with gallery selection, local uploads, dimming and positioning.
 
 Music must be supplied locally. CPU threads and JavaScript heap are shown when the renderer exposes them. Hardware utilization is not simulated.
+
+Open **Settings → Discord wallpaper** to choose wallpapers. Upload a picture in the gallery first to use your own file. The Discord wallpaper is opt-in and can be turned off in the same settings. Some Discord surfaces remain opaque, and Discord interface updates may require selector adjustments.
+
+Use **Layout** in the top bar to switch modes or edit the custom grid. Drag rows or use their arrow buttons, change widths and visibility, then save a named preset. **Ctrl+K** searches commands and local content.
 
 ## Windows installation
 
@@ -29,7 +36,9 @@ See [Local installation](docs/LOCAL-INSTALL.md) for manual steps and [Artwork an
 - `vencord-plugin/art/web/` contains local source artwork.
 - `vencord-plugin/generate-art.ps1` generates optimized, embedded artwork CSS.
 - `vencord-plugin/test-preview.cjs` runs a headless preview and interaction smoke test.
-- `src/` contains the separate, older motion-engine foundation.
+- `src/` contains the separate, older motion-engine foundation. It is not loaded by the Vencord plugin. The active runtime uses `vencord-plugin/system32/motion.ts` exclusively.
+
+See [REZE 1.0.1 engineering notes](docs/REZE-1.0.1.md) for architecture, verification and limitations.
 
 Preferences are stored locally in Discord's renderer. Uploaded images and audio use IndexedDB. Music can continue when the dashboard is closed.
 

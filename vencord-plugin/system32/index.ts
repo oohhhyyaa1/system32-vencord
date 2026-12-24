@@ -6,8 +6,10 @@ import layoutStyle from "./layout.css?managed";
 import artStyle from "./art.css?managed";
 import fontStyle from "./fonts.css?managed";
 import featureStyle from "./features.css?managed";
+import polishStyle from "./polish.css?managed";
 import { stopMotion } from "./motion";
 import { startDashboard, stopDashboard } from "./dashboard";
+import { stopDiscordBackground, updateDiscordBackground } from "./discord-background";
 
 export default definePlugin({
     name: "System32",
@@ -22,12 +24,16 @@ export default definePlugin({
         enableStyle(artStyle);
         enableStyle(fontStyle);
         enableStyle(featureStyle);
+        enableStyle(polishStyle);
+        void updateDiscordBackground();
         startDashboard();
     },
 
     stop() {
         stopDashboard();
+        stopDiscordBackground();
         stopMotion();
+        disableStyle(polishStyle);
         disableStyle(featureStyle);
         disableStyle(fontStyle);
         disableStyle(artStyle);

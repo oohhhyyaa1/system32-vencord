@@ -4,6 +4,11 @@ Source images live in `art/web`. Run `generate-art.ps1` on Windows after replaci
 
 ## Artwork sources
 
+- [Discord wallpaper](https://backiee.com/static/wallpapers/3840x2160/460230.jpg) — original URL from the local theme CSS.
+- [Crimson district](https://backiee.com/wallpaper/anime-girl-with-black-hair-against-red-background/320739) — Backiee.
+- [Red eyes](https://commons.wikimedia.org/wiki/File:Anime_girl_with_red_eyes.png) — Лоття, CC0.
+- [Black hair](https://commons.wikimedia.org/wiki/File:Black_long_haired_anime_girl_portrait.jpg) — Artbreeder, CC0.
+
 - [Crimson portrait](https://wallhaven.cc/w/jx566m)
 - [Reze](https://wallhaven.cc/w/p92d9m)
 - [Night portrait](https://wallhaven.cc/w/5gd977)

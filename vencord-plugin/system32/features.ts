@@ -1,5 +1,10 @@
 import { startMotion, stopMotion } from "./motion";
 import { SettingsRouter } from "@webpack/common";
+import { applyLayout, LayoutItem, presetItems, presets, SavedLayout, validateItems, widgets } from "./layout";
+import { addNotice, checkReminders, personal, rememberCommand, savePersonal } from "./personal";
+import { media, readPreferences, validateMedia } from "./storage";
+import { updateDiscordBackground } from "./discord-background";
+import { fuzzyScore } from "./search";
 
 type Art = { id: string; name: string; title: string; url: string; uploaded?: boolean };
 type EventItem = { id: string; date: string; time: string; title: string; description: string; important: boolean };
@@ -13,13 +18,23 @@ type Preferences = {
     city: number; cityRotate: boolean; cityArt: string; cityAlt: string; destination: string; discordUrl: string; mainTitle: string; subtitle: string; mainArt: string;
     zones: string[]; shortcuts: Shortcut[]; events: EventItem[]; tracks: Track[]; playlists: Playlist[];
     playlist: string; volume: number; muted: boolean; shuffle: boolean; repeat: boolean;
+    layoutItems: LayoutItem[]; savedLayouts: SavedLayout[]; motion: string; density: string; fontSize: number; scanlines: number;
+    discordBackground: string; discordDim: number; discordPosition: string;
+    dashboardBackground: string; dashboardDim: number;
+    hour12: boolean;
+    eyeArt: string; eyeAlt: string; eventReminders: boolean;
 };
 
 const builtIn: Art[] = [
+    { id: "discord-wallpaper", name: "Discord wallpaper", title: "Crimson visor · 4K", url: "var(--art-discord-wallpaper)" },
+    { id: "crimson-district", name: "Crimson district", title: "Black hair · red backdrop", url: "var(--art-crimson-district)" },
+    { id: "red-eyes", name: "Red eyes", title: "Anime portrait", url: "var(--art-red-eyes)" },
+    { id: "black-hair", name: "Black hair", title: "Anime portrait", url: "var(--art-black-hair)" },
     { id: "portrait", name: "Crimson portrait", title: "Anime illustration", url: "var(--art-portrait)" },
     { id: "reze", name: "Reze", title: "Chainsaw Man", url: "var(--art-reze)" },
     { id: "log", name: "Night portrait", title: "Anime illustration", url: "var(--art-log)" },
     { id: "eye", name: "Crimson gaze", title: "Anime illustration", url: "var(--art-eye)" },
+    { id: "eye-alt", name: "Alternate gaze", title: "Anime illustration", url: "var(--art-eye-alt)" },
     { id: "main", name: "Red horizon", title: "Cyberpunk illustration", url: "var(--art-main)" }
     , { id: "city", name: "Neon district", title: "City scene", url: "var(--art-city)" }
     , { id: "city-alt", name: "Night streets", title: "City scene", url: "var(--art-city-alt)" }
@@ -31,13 +46,34 @@ const defaults: Preferences = {
     cityArt: "city", cityAlt: "city-alt", destination: "", discordUrl: "", mainTitle: "ENTER DISCORD", subtitle: "RETURN TO YOUR MESSAGES AND SERVERS",
     mainArt: "main", zones: ["Asia/Tokyo", "America/New_York"],
     shortcuts: [{ id: "docs", name: "Vencord docs", url: "https://docs.vencord.dev/" }, { id: "github", name: "GitHub", url: "https://github.com/oohhhyyaa1/system32-vencord" }],
-    events: [], tracks: [], playlists: [], playlist: "", volume: .7, muted: false, shuffle: false, repeat: false
+    events: [], tracks: [], playlists: [], playlist: "", volume: .7, muted: false, shuffle: false, repeat: false,
+    layoutItems: presetItems("cinematic"), savedLayouts: [], motion: "full", density: "comfortable", fontSize: 13, scanlines: 25,
+    discordBackground: "", discordDim: 65, discordPosition: "center", dashboardBackground: "", dashboardDim: 55, hour12: false,
+    eyeArt: "eye", eyeAlt: "eye-alt", eventReminders: true
 };
 const key = "reze.interface.preferences.v1";
 const cloneDefaults = (): Preferences => JSON.parse(JSON.stringify(defaults));
 function load(): Preferences {
-    try { return { ...cloneDefaults(), ...JSON.parse(localStorage.getItem(key) || "{}") }; }
-    catch { return cloneDefaults(); }
+    const p = readPreferences(key, defaults);
+    p.layoutItems = validateItems(p.layoutItems);
+    p.savedLayouts = p.savedLayouts.filter(x => x && typeof x.name === "string" && Array.isArray(x.items)).slice(0, 20).map(x => ({ name: x.name.slice(0, 40), items: validateItems(x.items) }));
+    const strings = (v: unknown[]) => v.filter((x): x is string => typeof x === "string");
+    const validId = (id: unknown) => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
+    if (!/^#[0-9a-f]{6}$/i.test(p.accent)) p.accent = defaults.accent;
+    p.intensity = Math.max(25, Math.min(100, p.intensity));
+    p.transparency = Math.max(40, Math.min(100, p.transparency));
+    p.border = Math.max(5, Math.min(80, p.border));
+    p.interval = Math.max(10, Math.min(300, p.interval));
+    p.favorite = strings(p.favorite);
+    p.zones = strings(p.zones).filter(z => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } }).slice(0, 8);
+    p.uploads = p.uploads.filter(a => a && validId(a.id) && typeof a.name === "string").map(a => ({ ...a, title: typeof a.title === "string" ? a.title : "Local artwork", url: "", uploaded: true }));
+    p.events = p.events.filter(e => e && validId(e.id) && typeof e.title === "string" && typeof e.description === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && /^\d{2}:\d{2}$/.test(e.time) && Number.isFinite(new Date(e.date + "T" + e.time).getTime()));
+    p.tracks = p.tracks.filter(t => t && validId(t.id) && typeof t.name === "string" && typeof t.artist === "string");
+    p.playlists = p.playlists.filter(t => t && validId(t.id) && typeof t.name === "string" && Array.isArray(t.tracks)).map(t => ({ ...t, tracks: strings(t.tracks) }));
+    p.shortcuts = p.shortcuts.filter(s => s && validId(s.id) && typeof s.name === "string" && typeof s.url === "string" && safeUrl(s.url));
+    p.volume = Math.max(0, Math.min(1, p.volume));
+    if (!presets.includes(p.layout as typeof presets[number])) p.layout = "cinematic";
+    return p;
 }
 let prefs = load();
 let root: HTMLElement | undefined;
@@ -60,8 +96,11 @@ let selectedDate = "";
 let calendarKey = "";
 let bootTimer = 0;
 let activeSettingsTab = "Appearance";
+let selectedLayout = -1;
 let logLines: { time: string; text: string }[] = [];
 let generation = 0;
+let playbackRequest = 0;
+let noticeTimer = 0;
 const uid = () => crypto.randomUUID();
 const esc = (value: string) => value.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] || ch));
 const dateKey = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -69,37 +108,24 @@ const save = () => { try { localStorage.setItem(key, JSON.stringify(prefs)); } c
 const q = <T extends HTMLElement = HTMLElement>(selector: string) => root?.querySelector<T>(selector) || null;
 const allArt = () => builtIn.concat(prefs.uploads.map(a => ({ ...a, url: urls.has(a.id) ? 'url("' + urls.get(a.id) + '")' : "" })));
 const artFor = (id: string) => allArt().find(a => a.id === id) || builtIn[0];
-const safeUrl = (value: string) => {
+function safeUrl(value: string) {
     try { const u = new URL(value); return ["https:", "http:"].includes(u.protocol) ? u.href : ""; } catch { return ""; }
-};
+}
 
-function database(): Promise<IDBDatabase> {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open("reze-local-media", 1);
-        request.onupgradeneeded = () => request.result.createObjectStore("media");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    });
-}
-async function media<T>(id: string, value?: Blob | null): Promise<T | undefined> {
-    const db = await database();
-    return new Promise((resolve, reject) => {
-        const tx = db.transaction("media", value === undefined ? "readonly" : "readwrite");
-        const store = tx.objectStore("media");
-        const req = value === undefined ? store.get(id) : value === null ? store.delete(id) : store.put(value, id);
-        let result: T | undefined;
-        req.onsuccess = () => { result = req.result as T; };
-        tx.oncomplete = () => { db.close(); resolve(result); };
-        tx.onerror = () => { db.close(); reject(tx.error); };
-    });
-}
 function notify(message: string) {
     const status = q("[data-notice]");
     if (status) {
+        clearTimeout(noticeTimer);
         status.textContent = message;
         status.classList.add("visible");
-        window.setTimeout(() => status.classList.remove("visible"), 3500);
+        noticeTimer = window.setTimeout(() => status.classList.remove("visible"), 3500);
     }
+}
+function reportError(message: string) {
+    addNotice(message);
+    notify(message);
+    log(message);
+    renderPersonal();
 }
 function log(message: string) {
     logLines.push({ time: new Date().toLocaleTimeString(), text: message });
@@ -109,7 +135,7 @@ function log(message: string) {
 function renderLog() {
     const el = q(".reze-terminal");
     if (!el) return;
-    el.innerHTML = logLines.map(line => '<p><i>' + esc(line.time) + '</i> ' + esc(line.text) + '</p>').join("");
+    el.innerHTML = logLines.map(line => '<p class="' + (/failed|unavailable|could not/i.test(line.text) ? "reze-log-error" : /warning/i.test(line.text) ? "reze-log-warning" : "") + '"><i>' + esc(line.time) + '</i> ' + esc(line.text) + '</p>').join("");
     el.scrollTop = el.scrollHeight;
 }
 function modal(title: string, content: string) {
@@ -120,23 +146,44 @@ function modal(title: string, content: string) {
     dialog.innerHTML = '<div class="reze-dialog-head"><strong>' + esc(title) + '</strong><button type="button" data-action="close-modal" aria-label="Close dialog">×</button></div><div class="reze-dialog-body">' + content + '</div>';
     root.appendChild(dialog);
     const current = dialog;
-    current.addEventListener("close", () => { current.remove(); if (dialog === current) dialog = undefined; }, { once: true });
+    const wallpaper = Boolean(current.querySelector('[name="discordBackground"]'));
+    const appearance = Boolean(current.querySelector('[name="accent"]'));
+    current.addEventListener("close", () => {
+        current.remove();
+        if (dialog === current) dialog = undefined;
+        if (wallpaper) void updateDiscordBackground();
+        if (wallpaper || appearance) applyAppearance();
+    }, { once: true });
     dialog.showModal();
     return dialog;
 }
 function closeModal() { dialog?.close(); }
 function applyAppearance() {
     if (!root) return;
-    const motionChanged = root.classList.contains("reze-no-motion") === prefs.animations;
+    const motionState = !prefs.animations || prefs.motion === "static" ? "off" : prefs.motion === "low" || prefs.motion === "reduced" ? "low" : "full";
+    const motionChanged = root.dataset.motion !== motionState;
+    root.dataset.motion = motionState;
     root.style.setProperty("--reze-accent", prefs.accent);
     root.style.setProperty("--reze-border-opacity", String(prefs.border / 100));
     root.style.setProperty("--reze-surface", String(prefs.transparency / 100));
     root.style.setProperty("--reze-brightness", String(prefs.intensity / 100));
-    root.classList.toggle("reze-no-motion", !prefs.animations);
+    root.classList.toggle("reze-no-motion", !prefs.animations || prefs.motion === "static");
+    root.classList.toggle("reze-reduced", prefs.motion === "reduced" || prefs.motion === "static");
+    root.classList.toggle("reze-static", prefs.motion === "static");
     root.classList.toggle("reze-no-glow", !prefs.glow);
     root.classList.toggle("reze-ui-font", prefs.font === "inter");
     root.classList.toggle("reze-focus-layout", prefs.layout === "focus");
-    if (motionChanged) { if (prefs.animations) startMotion(root); else stopMotion(); }
+    root.classList.toggle("reze-compact", prefs.density === "compact");
+    root.style.setProperty("--reze-font-size", Math.max(11, Math.min(18, prefs.fontSize)) + "px");
+    root.style.setProperty("--reze-scanline", String(Math.max(0, Math.min(100, prefs.scanlines)) / 100));
+    const eye = q(".reze-eye-art");
+    if (eye) {
+        eye.style.setProperty("--reze-eye-primary", (allArt().find(a => a.id === prefs.eyeArt) || builtIn.find(a => a.id === "eye")!).url);
+        eye.style.setProperty("--reze-eye-alternate", (allArt().find(a => a.id === prefs.eyeAlt) || builtIn.find(a => a.id === "eye-alt")!).url);
+    }
+    applyDashboardWallpaper(prefs.dashboardBackground, prefs.dashboardDim);
+    applyLayout(root, prefs.layout, prefs.layoutItems);
+    if (motionChanged) { if (motionState !== "off") startMotion(root); else stopMotion(); }
     const hero = q(".reze-hero-art");
     const art = artFor(prefs.artwork);
     if (hero) {
@@ -163,6 +210,19 @@ function applyAppearance() {
     if (title) title.textContent = prefs.mainTitle;
     if (sub) sub.textContent = prefs.subtitle;
     renderShortcuts();
+}
+function applyDashboardWallpaper(id: string, dim: number) {
+    if (!root) return;
+    const art = id ? allArt().find(a => a.id === id) : undefined;
+    if (art?.url) {
+        root.style.backgroundImage = "linear-gradient(rgba(7, 5, 9, " + Math.max(0, Math.min(95, dim)) / 100 + "), rgba(7, 5, 9, " + Math.max(0, Math.min(95, dim)) / 100 + ")), " + art.url;
+        root.style.backgroundSize = "cover";
+        root.style.backgroundPosition = "center";
+    } else {
+        root.style.removeProperty("background-image");
+        root.style.removeProperty("background-size");
+        root.style.removeProperty("background-position");
+    }
 }
 function changeArt(id: string) {
     if (!allArt().some(a => a.id === id && a.url)) return;
@@ -251,7 +311,7 @@ function renderZones(now: Date) {
     el.querySelectorAll<HTMLElement>("[data-zone]").forEach(node => {
         const zone = node.dataset.zone!;
         try {
-            const options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hour12: false };
+            const options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hour12: prefs.hour12 };
             if (zone !== "local") options.timeZone = zone;
             node.textContent = now.toLocaleTimeString(undefined, options);
             const dateNode = Array.from(el.querySelectorAll<HTMLElement>("[data-zone-date]")).find(n => n.dataset.zoneDate === zone);
@@ -282,7 +342,7 @@ async function uploadArt(file: File) {
 }
 function settingsModal(tab = activeSettingsTab) {
     activeSettingsTab = tab;
-    const tabs = ["Appearance", "Artwork", "Behavior", "Destinations", "Time zones"];
+    const tabs = ["Appearance", "Artwork", "Discord wallpaper", "Behavior", "Destinations", "Time zones"];
     const nav = '<div class="reze-tabs">' + tabs.map(t => '<button data-action="settings-tab" data-id="' + t + '" class="' + (t === tab ? "active" : "") + '">' + t + '</button>').join("") + '</div>';
     let fields = "";
     const check = (name: string, label: string, value: boolean) => '<label class="reze-check"><input type="checkbox" name="' + name + '" ' + (value ? "checked" : "") + '> ' + label + '</label>';
@@ -290,15 +350,28 @@ function settingsModal(tab = activeSettingsTab) {
     if (tab === "Appearance") fields = '<label>Accent<input name="accent" type="color" value="' + prefs.accent + '"></label>' +
         range("intensity", "Artwork brightness", prefs.intensity, 25, 100) + range("transparency", "Panel opacity", prefs.transparency, 40, 100) +
         range("border", "Border intensity", prefs.border, 5, 80) + check("glow", "Glow effects", prefs.glow) +
-        '<label>Font<select name="font"><option value="mono">Terminal</option><option value="inter" ' + (prefs.font === "inter" ? "selected" : "") + '>Interface</option></select></label>';
+        '<label>Font<select name="font"><option value="mono">Terminal</option><option value="inter" ' + (prefs.font === "inter" ? "selected" : "") + '>Interface</option></select></label>' +
+        range("fontSize", "Text size", prefs.fontSize, 11, 18) + range("scanlines", "Scanline intensity", prefs.scanlines, 0, 100) +
+        '<label>Density<select name="density"><option value="comfortable">Comfortable</option><option value="compact" ' + (prefs.density === "compact" ? "selected" : "") + '>Compact</option></select></label>';
+    if (tab === "Discord wallpaper") fields = '<p>Choose an offline gallery image for Discord. Some Discord surfaces and popovers remain opaque.</p>' +
+        '<label>Wallpaper<select name="discordBackground"><option value="">Off</option>' + allArt().map(a => '<option value="' + esc(a.id) + '" ' + (a.id === prefs.discordBackground ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>' +
+        range("discordDim", "Dark overlay", prefs.discordDim, 0, 95) +
+        '<label>Position<select name="discordPosition">' + ["center", "top", "bottom", "left", "right"].map(p => '<option ' + (p === prefs.discordPosition ? "selected" : "") + '>' + p + '</option>').join("") + '</select></label>' +
+        '<label>Dashboard wallpaper<select name="dashboardBackground"><option value="">Default</option>' + allArt().map(a => '<option value="' + esc(a.id) + '" ' + (a.id === prefs.dashboardBackground ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>' +
+        range("dashboardDim", "Dashboard dark overlay", prefs.dashboardDim, 0, 95) +
+        '<button type="button" data-action="gallery">Upload or manage images</button>';
     if (tab === "Artwork") fields = '<button type="button" data-action="gallery">Manage gallery and uploads</button>' +
         '<label>Character<select name="artwork">' + allArt().map(a => '<option value="' + a.id + '" ' + (a.id === prefs.artwork ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>' +
         '<label>Position<select name="position">' + ["center", "top", "bottom", "left", "right"].map(p => '<option ' + (p === prefs.position ? "selected" : "") + '>' + p + '</option>').join("") + '</select></label>' +
         '<label>Display<select name="fit"><option value="cover">Cover</option><option value="contain" ' + (prefs.fit === "contain" ? "selected" : "") + '>Contain</option></select></label>' +
-        check("slideshow", "Rotate character artwork", prefs.slideshow) + range("interval", "Rotation interval (seconds)", prefs.interval, 10, 300);
+        check("slideshow", "Rotate character artwork", prefs.slideshow) + range("interval", "Rotation interval (seconds)", prefs.interval, 10, 300) +
+        ["eyeArt", "eyeAlt"].map(field => '<label>' + (field === "eyeArt" ? "Eye feed image" : "Alternate eye image") + '<select name="' + field + '">' +
+            allArt().map(a => '<option value="' + esc(a.id) + '" ' + (a.id === prefs[field as "eyeArt" | "eyeAlt"] ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>').join("");
     if (tab === "Behavior") fields = check("animations", "Enable animations", prefs.animations) + check("boot", "Animate boot sequence", prefs.boot) +
         check("cityRotate", "Rotate city feed", prefs.cityRotate) +
-        '<label>Default layout<select name="layout"><option value="cinematic">Cinematic</option><option value="focus" ' + (prefs.layout === "focus" ? "selected" : "") + '>Character focus</option></select></label>' +
+        check("eventReminders", "Notify five minutes before events while REZE is open", prefs.eventReminders) +
+        '<button type="button" data-action="layout">Customize dashboard layout</button>' +
+        '<label>Motion mode<select name="motion">' + ["full", "reduced", "static", "low"].map(m => '<option ' + (prefs.motion === m ? "selected" : "") + '>' + m + '</option>').join("") + '</select></label>' +
         '<button type="button" data-action="reset">Reset preferences</button>';
     if (tab === "Destinations") fields = '<label>Mainframe title<input name="mainTitle" maxlength="40" value="' + esc(prefs.mainTitle) + '"></label>' +
         '<label>Subtitle<input name="subtitle" maxlength="80" value="' + esc(prefs.subtitle) + '"></label>' +
@@ -307,71 +380,124 @@ function settingsModal(tab = activeSettingsTab) {
         '<label>Discord invite URL<input name="discordUrl" type="url" value="' + esc(prefs.discordUrl) + '"></label>' +
         ["cityArt", "cityAlt"].map(field => '<label>' + (field === "cityArt" ? "City feed image" : "Second city image") + '<select name="' + field + '">' + allArt().map(a => '<option value="' + a.id + '" ' + (a.id === prefs[field as "cityArt" | "cityAlt"] ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>').join("") +
         '<button type="button" data-action="shortcuts">Manage shortcuts</button>';
-    if (tab === "Time zones") fields = '<label>Additional IANA zones, one per line<textarea name="zones">' + esc(prefs.zones.join("\n")) + '</textarea></label>';
+    if (tab === "Time zones") fields = '<label>Additional IANA zones, one per line (up to two)<textarea name="zones">' + esc(prefs.zones.join("\n")) + '</textarea></label>' +
+        check("hour12", "Use 12-hour time", prefs.hour12);
     modal("REZE configuration", nav + '<form data-form="settings" class="reze-form">' + fields + '<button>Save settings</button></form>');
 }
 function palette() {
-    const commands = [
-        ["Open Discord", "enter"], ["Discord settings", "discord-settings"], ["REZE settings", "settings"], ["Character gallery", "gallery"],
-        ["Next artwork", "next-art"], ["Previous artwork", "prev-art"], ["Toggle slideshow", "toggle-slide"],
-        ["Toggle animations", "toggle-animation"], ["Toggle music mute", "mute"], ["Calendar events", "today"],
-        ["Manage shortcuts", "shortcuts"], ["Music library", "library"], ["Change accent", "settings"]
-    ];
-    const panelNames = ["hero", "audio", "activity", "calendar", "log", "links", "world", "enter", "city", "resources", "eyes"];
-    panelNames.forEach(name => commands.push(["Navigate to " + name, "panel:" + name]));
-    const d = modal("Command palette", '<input class="reze-search" data-command-search placeholder="Search commands…" aria-label="Search commands"><div class="reze-command-list"></div>');
+    if (dialog?.querySelector("[data-command-search]")) {
+        dialog.querySelector<HTMLInputElement>("[data-command-search]")?.focus();
+        return;
+    }
+    type Command = { title: string; id: string; category: string };
+    const commands: Command[] = [
+        ["Open Discord", "enter"], ["Discord settings", "discord-settings"], ["REZE settings", "settings"],
+        ["Character gallery", "gallery"], ["Next artwork", "next-art"], ["Previous artwork", "prev-art"],
+        ["Toggle slideshow", "toggle-slide"], ["Toggle animations", "toggle-animation"], ["Toggle music mute", "mute"],
+        ["Calendar events", "today"], ["Calendar agenda", "agenda"], ["New calendar event", "new-event"],
+        ["Manage shortcuts", "shortcuts"], ["Music library", "library"], ["Play or pause", "play"],
+        ["Dashboard layout", "layout"], ["Personal notes", "notes"], ["New note", "new-note"],
+        ["Notification center", "notifications"]
+    ].map(([title, id]) => ({ title, id, category: "Commands" }));
+    widgets.forEach(([id, title]) => commands.push({ title, id: "panel:" + id, category: "Widgets" }));
+    personal.notes.forEach(n => commands.push({ title: n.title || "Untitled note", id: "note:" + n.id, category: "Notes" }));
+    prefs.events.forEach(e => commands.push({ title: e.title + " · " + e.date, id: "event:" + e.id, category: "Events" }));
+    prefs.tracks.forEach(t => commands.push({ title: t.name + " · " + t.artist, id: "track:" + t.id, category: "Tracks" }));
+    allArt().forEach(a => commands.push({ title: a.name, id: "art:" + a.id, category: "Artwork" }));
+    prefs.shortcuts.forEach(s => commands.push({ title: s.name, id: "link:" + s.id, category: "Shortcuts" }));
+    const d = modal("Command palette · Ctrl K", '<input class="reze-search" data-command-search placeholder="Search commands, notes, media…" aria-label="Search dashboard"><div class="reze-command-list" role="listbox" aria-label="Search results"></div>');
     if (!d) return;
     const input = d.querySelector<HTMLInputElement>("[data-command-search]")!;
     const list = d.querySelector<HTMLElement>(".reze-command-list")!;
     let matches = commands, index = 0;
     const render = () => {
-        list.innerHTML = matches.map((c, i) => '<button data-action="command" data-id="' + esc(c[1]) + '" class="' + (i === index ? "active" : "") + '">' + esc(c[0]) + '</button>').join("") || "<p>No commands found.</p>";
+        list.innerHTML = matches.slice(0, 100).map((c, i) => '<button role="option" aria-selected="' + (i === index) + '" data-action="command" data-id="' + esc(c.id) + '" class="' + (i === index ? "active" : "") + '"><small>' + esc(c.category) + '</small> ' + esc(c.title) + '</button>').join("") || "<p>No results found.</p>";
+        list.querySelector(".active")?.scrollIntoView({ block: "nearest" });
     };
-    input.addEventListener("input", () => { matches = commands.filter(c => c[0].toLowerCase().includes(input.value.toLowerCase())); index = 0; render(); });
+    const search = () => {
+        const query = input.value;
+        matches = commands.map(c => ({ c, score: fuzzyScore(c.title + " " + c.category, query) }))
+            .filter(x => x.score > 0)
+            .sort((a, b) => b.score - a.score || recentRank(a.c.id) - recentRank(b.c.id))
+            .map(x => x.c);
+        index = 0; render();
+    };
+    const recentRank = (id: string) => { const i = personal.recent.indexOf(id); return i < 0 ? 1000 : i; };
+    input.addEventListener("input", search);
     input.addEventListener("keydown", e => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault(); index = (index + (e.key === "ArrowDown" ? 1 : -1) + Math.max(1, matches.length)) % Math.max(1, matches.length); render();
-        } else if (e.key === "Enter" && matches[index]) { e.preventDefault(); closeModal(); action(matches[index][1]); }
+            e.preventDefault();
+            index = (index + (e.key === "ArrowDown" ? 1 : -1) + Math.max(1, Math.min(100, matches.length))) % Math.max(1, Math.min(100, matches.length)); render();
+        } else if (e.key === "Enter" && matches[index]) {
+            e.preventDefault(); void action("command", matches[index].id);
+        }
     });
-    render(); input.focus();
+    search(); input.focus();
 }
 function renderPlayer() {
     const panel = q(".reze-audio");
     if (!panel) return;
     const track = prefs.tracks.find(t => t.id === currentTrack);
-    panel.innerHTML = '<div class="reze-panel-head"><span>02 / AUDIO</span><button data-action="library">LIBRARY</button></div>' +
-        '<div class="reze-player"><div class="reze-album"></div><div class="reze-player-info"><b>' + esc(track?.name || "No track selected") + '</b><small>' + esc(track?.artist || "Add local audio") + '</small><div class="reze-spectrum">' + '<i></i>'.repeat(24) + '</div></div></div>' +
-        '<div class="reze-player-controls"><button data-action="prev-track" aria-label="Previous track">◀</button><button data-action="play" aria-label="Play or pause">' + (audio && !audio.paused ? "Ⅱ" : "▶") + '</button><button data-action="next-track" aria-label="Next track">▶|</button><button data-action="mute" aria-label="Mute">' + (prefs.muted ? "Muted" : "Vol") + '</button><input aria-label="Volume" data-volume type="range" min="0" max="1" step=".01" value="' + prefs.volume + '"></div>' +
-        (!track ? '<button class="reze-add-audio" data-action="library">＋ Add local tracks</button>' : "") +
-        '<div class="reze-progress-row"><input aria-label="Track progress" data-seek type="range" min="0" max="100" value="0"><small data-play-time>0:00 / 0:00</small></div>';
-    updatePlayer();
+    if (!panel.querySelector("[data-player-ready]")) {
+        panel.innerHTML = '<div class="reze-panel-head" data-player-ready><span>02 / AUDIO</span><button data-action="library">Library</button></div>' +
+            '<div class="reze-player"><div class="reze-album"></div><div class="reze-player-info"><b data-track-title></b><small data-track-artist></small><div class="reze-spectrum">' + '<i></i>'.repeat(24) + '</div></div></div>' +
+            '<div class="reze-player-controls"><button data-action="prev-track" aria-label="Previous track">◀</button><button data-action="play" aria-label="Play or pause"></button><button data-action="next-track" aria-label="Next track">▶|</button><button data-action="mute" aria-label="Mute or unmute" data-mute></button><input aria-label="Volume" data-volume type="range" min="0" max="1" step=".01"></div>' +
+            '<div class="reze-progress-row"><input aria-label="Track progress" data-seek type="range" min="0" max="100" value="0"><small data-play-time>0:00 / 0:00</small></div>' +
+            '<div class="reze-player-options"><button data-action="shuffle" data-shuffle>Shuffle</button><button data-action="repeat" data-repeat>Repeat</button><button data-action="queue">Queue</button><button data-action="expand-player" data-expand>Expand</button></div>';
+    }
+    const title = panel.querySelector("[data-track-title]");
+    const artist = panel.querySelector("[data-track-artist]");
+    const play = panel.querySelector('[data-action="play"]');
+    const mute = panel.querySelector("[data-mute]");
+    if (title) title.textContent = track?.name || "No track selected";
+    if (artist) artist.textContent = track?.artist || "Add local audio in Library";
+    if (play) play.textContent = audio && !audio.paused ? "Ⅱ" : "▶";
+    if (mute) mute.textContent = prefs.muted ? "Muted" : "Vol";
+    const volume = panel.querySelector<HTMLInputElement>("[data-volume]");
+    if (volume && document.activeElement !== volume) volume.value = String(prefs.volume);
+    panel.querySelector("[data-shuffle]")?.setAttribute("aria-pressed", String(prefs.shuffle));
+    panel.querySelector("[data-repeat]")?.setAttribute("aria-pressed", String(prefs.repeat));
+    const expanded = dialog?.querySelector("[data-expanded-track]");
+    if (expanded) {
+        expanded.textContent = track ? track.name + " · " + track.artist : "No track selected";
+        const button = dialog?.querySelector('[data-action="play"]');
+        if (button) button.textContent = audio && !audio.paused ? "Pause" : "Play";
+        const cover = dialog?.querySelector<HTMLElement>(".reze-expanded-cover");
+        if (cover) cover.style.backgroundImage = coverUrl ? 'url("' + coverUrl + '")' : "";
+    }
     const cover = panel.querySelector<HTMLElement>(".reze-album");
-    if (cover && coverUrl) cover.style.backgroundImage = 'url("' + coverUrl + '")';
+    if (cover) cover.style.backgroundImage = coverUrl ? 'url("' + coverUrl + '")' : "";
+    updatePlayer();
 }
 function timeFormat(seconds: number) {
     if (!Number.isFinite(seconds)) return "0:00";
     return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 }
 function updatePlayer() {
-    const seek = q<HTMLInputElement>("[data-seek]");
-    const time = q("[data-play-time]");
-    if (seek && audio?.duration) seek.value = String(audio.currentTime / audio.duration * 100);
-    if (time) time.textContent = timeFormat(audio?.currentTime || 0) + " / " + timeFormat(audio?.duration || 0);
+    root?.querySelectorAll<HTMLInputElement>("[data-seek]").forEach(seek => {
+        if (audio?.duration && document.activeElement !== seek) seek.value = String(audio.currentTime / audio.duration * 100);
+    });
+    root?.querySelectorAll<HTMLElement>("[data-play-time]").forEach(time => time.textContent = timeFormat(audio?.currentTime || 0) + " / " + timeFormat(audio?.duration || 0));
 }
 function trackList() {
     const playlist = prefs.playlists.find(p => p.id === prefs.playlist);
     return playlist ? playlist.tracks.filter(id => prefs.tracks.some(t => t.id === id)) : prefs.tracks.map(t => t.id);
 }
 async function playTrack(id?: string) {
+    const request = ++playbackRequest;
     const list = trackList();
     const target = id || currentTrack || list[0];
     if (!target) { libraryModal(); return; }
     if (!audio) {
         audio = new Audio();
-        audio.addEventListener("ended", () => { if (prefs.repeat) { audio!.currentTime = 0; void audio!.play(); } else void stepTrack(1); });
+        audio.addEventListener("ended", () => {
+            if (prefs.repeat && audio) { audio.currentTime = 0; void audio.play().catch(() => reportError("Playback could not resume.")); }
+            else void stepTrack(1).catch(() => reportError("Playback could not advance."));
+        });
         audio.addEventListener("timeupdate", updatePlayer);
         audio.addEventListener("play", () => { renderPlayer(); visualize(); });
         audio.addEventListener("pause", renderPlayer);
+        audio.addEventListener("error", () => reportError("The selected audio file could not be played."));
         try {
             context = new AudioContext();
             analyser = context.createAnalyser(); analyser.fftSize = 128;
@@ -381,44 +507,75 @@ async function playTrack(id?: string) {
     }
     if (target !== currentTrack) {
         const blob = await media<Blob>(target);
-        if (!blob || !audio) { notify("Audio file unavailable."); return; }
+        const cover = await media<Blob>("cover-" + target).catch(() => undefined);
+        if (request !== playbackRequest || !audio) return;
+        if (!blob) { reportError("Audio file unavailable."); return; }
         if (audioUrl) URL.revokeObjectURL(audioUrl);
         audioUrl = URL.createObjectURL(blob); audio.src = audioUrl; currentTrack = target;
         if (coverUrl) URL.revokeObjectURL(coverUrl);
         coverUrl = "";
-        const cover = await media<Blob>("cover-" + target);
         if (cover) coverUrl = URL.createObjectURL(cover);
     }
     audio.volume = prefs.volume; audio.muted = prefs.muted;
-    try { await context?.resume(); await audio.play(); } catch { notify("This audio file could not be played."); }
+    try { await context?.resume(); if (request !== playbackRequest || !audio) return; await audio.play(); } catch { if (request === playbackRequest) reportError("This audio file could not be played."); }
     renderPlayer();
 }
 async function stepTrack(direction: number) {
     const list = trackList();
     if (!list.length) { libraryModal(); return; }
     const index = list.indexOf(currentTrack);
-    const next = prefs.shuffle && list.length > 1 ? list.filter(id => id !== currentTrack)[Math.floor(Math.random() * (list.length - 1))] : list[(Math.max(0, index) + direction + list.length) % list.length];
+    const alternatives = list.filter(id => id !== currentTrack);
+    const next = prefs.shuffle && alternatives.length ? alternatives[Math.floor(Math.random() * alternatives.length)] :
+        list[index < 0 ? (direction > 0 ? 0 : list.length - 1) : (index + direction + list.length) % list.length];
     await playTrack(next);
 }
 function visualize() {
     cancelAnimationFrame(audioFrame);
     if (!root || !audio || audio.paused || !analyser || !prefs.animations || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const bins = new Uint8Array(analyser.frequencyBinCount);
+    const bars = Array.from(root.querySelectorAll<HTMLElement>(".reze-spectrum i"));
     const frame = () => {
-        if (!audio || audio.paused || !analyser) return;
+        if (!audio || audio.paused || !analyser || document.hidden) return;
         analyser.getByteFrequencyData(bins);
-        root?.querySelectorAll<HTMLElement>(".reze-spectrum i").forEach((bar, i) => bar.style.height = (3 + bins[i * 2] / 255 * 22) + "px");
+        bars.forEach((bar, i) => bar.style.height = (3 + (bins[Math.floor(i * bins.length / bars.length)] || 0) / 255 * 22) + "px");
         audioFrame = requestAnimationFrame(frame);
     };
     audioFrame = requestAnimationFrame(frame);
 }
+function onVisibility() {
+    cancelAnimationFrame(audioFrame);
+    if (!document.hidden && audio && !audio.paused) visualize();
+}
 function libraryModal() {
-    modal("Local music library", '<div class="reze-stack"><label class="reze-file">Add audio files<input data-upload="audio" type="file" accept="audio/*" multiple></label>' +
+    const d = modal("Local music library", '<div class="reze-stack"><label class="reze-file">Add audio files<input data-upload="audio" type="file" accept="audio/*" multiple></label><small data-storage-estimate>Checking renderer storage…</small>' +
         '<label>Playlist<select data-playlist><option value="">All tracks</option>' + prefs.playlists.map(p => '<option value="' + p.id + '" ' + (prefs.playlist === p.id ? "selected" : "") + '>' + esc(p.name) + '</option>').join("") + '</select></label>' +
         '<div class="reze-list-row"><button data-action="new-playlist">New playlist</button><button data-action="edit-playlist" ' + (!prefs.playlist ? "disabled" : "") + '>Edit playlist</button></div>' +
         '<label class="reze-check"><input data-toggle="shuffle" type="checkbox" ' + (prefs.shuffle ? "checked" : "") + '> Shuffle</label>' +
         '<label class="reze-check"><input data-toggle="repeat" type="checkbox" ' + (prefs.repeat ? "checked" : "") + '> Repeat track</label>' +
         prefs.tracks.map(t => '<div class="reze-list-row"><span>' + esc(t.name) + ' · ' + esc(t.artist) + '</span><button data-action="play-track" data-id="' + t.id + '">Play</button><button data-action="edit-track" data-id="' + t.id + '">Edit</button><button data-action="delete-track" data-id="' + t.id + '">Delete</button></div>').join("") + '</div>');
+    const status = d?.querySelector("[data-storage-estimate]");
+    if (navigator.storage?.estimate && status) {
+        void navigator.storage.estimate().then(estimate => {
+            status.textContent = "Renderer storage · " + Math.round((estimate.usage || 0) / 1048576) + " MB used";
+        }).catch(() => { status.textContent = "Renderer storage estimate unavailable."; });
+    } else if (status) status.textContent = "Renderer storage estimate unavailable.";
+}
+function queueModal() {
+    const list = trackList();
+    modal("Playback queue", '<div class="reze-stack">' + (list.map((id, i) => {
+        const track = prefs.tracks.find(t => t.id === id);
+        return track ? '<div class="reze-list-row"><span>' + (id === currentTrack ? "▶ " : (i + 1) + ". ") + esc(track.name) +
+            '<small> · ' + esc(track.artist) + '</small></span><button data-action="play-track" data-id="' + esc(id) + '">Play</button></div>' : "";
+    }).join("") || "<p>The selected playlist is empty.</p>") + '<button data-action="library">Manage library and playlists</button></div>');
+}
+function expandedPlayerModal() {
+    const d = modal("Expanded player", '<div class="reze-stack"><div class="reze-expanded-cover"></div><strong data-expanded-track></strong>' +
+        '<div class="reze-player-controls"><button data-action="prev-track">Previous</button><button data-action="play">Play</button><button data-action="next-track">Next</button><button data-action="mute">Mute</button></div>' +
+        '<input data-seek type="range" min="0" max="100" aria-label="Track progress"><small data-play-time></small>' +
+        '<label>Volume<input data-volume type="range" min="0" max="1" step=".01" value="' + prefs.volume + '"></label><button data-action="queue">Queue</button></div>');
+    const cover = d?.querySelector<HTMLElement>(".reze-expanded-cover");
+    if (cover && coverUrl) cover.style.backgroundImage = 'url("' + coverUrl + '")';
+    renderPlayer();
 }
 function trackForm(id: string) {
     const track = prefs.tracks.find(t => t.id === id);
@@ -430,6 +587,74 @@ function playlistForm(edit: boolean) {
     modal(p ? "Edit playlist" : "New playlist", '<form data-form="playlist" class="reze-form"><input name="id" type="hidden" value="' + (p?.id || "") + '"><label>Name<input required name="name" value="' + esc(p?.name || "") + '"></label>' +
         prefs.tracks.map(t => '<label class="reze-check"><input type="checkbox" name="tracks" value="' + t.id + '" ' + (p?.tracks.includes(t.id) ? "checked" : "") + '> ' + esc(t.name) + '</label>').join("") +
         '<button>Save playlist</button>' + (p ? '<button type="button" data-action="delete-playlist">Delete playlist</button>' : "") + '</form>');
+}
+function layoutModal() {
+    const items = prefs.layout === "custom" ? prefs.layoutItems : presetItems(prefs.layout);
+    modal("Dashboard layout", '<div class="reze-stack"><label>Mode<select data-layout-mode>' +
+        presets.map(p => '<option value="' + p + '" ' + (prefs.layout === p && selectedLayout < 0 ? "selected" : "") + '>' + p[0].toUpperCase() + p.slice(1) + '</option>').join("") +
+        prefs.savedLayouts.map((p, i) => '<option value="saved:' + i + '" ' + (selectedLayout === i ? "selected" : "") + '>' + esc(p.name) + '</option>').join("") +
+        '</select></label><p>Drag a row to reorder, or use the arrow buttons. Widths use a 12-column grid.</p><div class="reze-layout-editor">' +
+        items.map((item, i) => '<div class="reze-list-row" draggable="true" data-widget-row="' + item.id + '"><label class="reze-check"><input type="checkbox" data-widget-visible ' + (item.visible ? "checked" : "") + '> ' + esc(widgets.find(w => w[0] === item.id)?.[1] || item.id) + '</label>' +
+            '<select aria-label="Widget width" data-widget-width>' + [3, 4, 6, 8, 9, 12].map(n => '<option ' + (n === item.width ? "selected" : "") + '>' + n + '</option>').join("") + '</select>' +
+            '<button data-action="widget-up" data-id="' + item.id + '" ' + (!i ? "disabled" : "") + ' aria-label="Move up">↑</button><button data-action="widget-down" data-id="' + item.id + '" ' + (i === items.length - 1 ? "disabled" : "") + ' aria-label="Move down">↓</button></div>').join("") +
+        '</div><form data-form="layout-save" class="reze-form"><label>Save custom layout as<input name="name" required maxlength="40"></label><button>Save preset</button></form>' +
+        (prefs.savedLayouts.length ? '<button data-action="delete-layout">Delete selected saved preset</button>' : "") + '</div>');
+    const editor = dialog?.querySelector(".reze-layout-editor");
+    let dragged = "";
+    editor?.addEventListener("dragstart", event => {
+        dragged = (event.target as HTMLElement).closest<HTMLElement>("[data-widget-row]")?.dataset.widgetRow || "";
+    });
+    editor?.addEventListener("dragover", event => event.preventDefault());
+    editor?.addEventListener("drop", event => {
+        event.preventDefault();
+        const target = (event.target as HTMLElement).closest<HTMLElement>("[data-widget-row]")?.dataset.widgetRow;
+        if (dragged && target) moveWidget(dragged, target);
+        dragged = "";
+    });
+}
+function customLayout() {
+    if (prefs.layout !== "custom") prefs.layoutItems = presetItems(prefs.layout);
+    selectedLayout = -1; prefs.layout = "custom"; save(); applyAppearance();
+}
+function moveWidget(id: string, target: string) {
+    customLayout();
+    const from = prefs.layoutItems.findIndex(x => x.id === id);
+    const to = prefs.layoutItems.findIndex(x => x.id === target);
+    if (from >= 0 && to >= 0) {
+        const [item] = prefs.layoutItems.splice(from, 1);
+        prefs.layoutItems.splice(to, 0, item);
+        save(); applyAppearance(); layoutModal();
+    }
+}
+function renderPersonal() {
+    const notes = q("[data-note-preview]");
+    const notices = q("[data-notice-preview]");
+    const ordered = [...personal.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.modified - a.modified);
+    if (notes) notes.innerHTML = ordered.slice(0, 4).map(n => '<button data-action="edit-note" data-id="' + esc(n.id) + '">' + (n.pinned ? "★ " : "") + esc(n.title || "Untitled") + '</button>').join("") || "<p>No notes yet.</p>";
+    if (notices) notices.innerHTML = personal.notices.slice(0, 4).map(n => '<button data-action="notifications">' + (n.read ? "" : "● ") + esc(n.text) + '</button>').join("") || "<p>No notifications.</p>";
+}
+function notesModal() {
+    const items = [...personal.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.modified - a.modified);
+    modal("Personal notes", '<div class="reze-stack"><input data-note-search placeholder="Search notes" aria-label="Search notes">' +
+        '<div data-note-list class="reze-stack">' + items.map(n => '<div class="reze-list-row" data-note-text="' + esc(n.title + " " + n.body) + '"><span>' + (n.pinned ? "★ " : "") + esc(n.title || "Untitled") + '<small> · ' + new Date(n.modified).toLocaleDateString() + '</small></span><button data-action="edit-note" data-id="' + esc(n.id) + '">Edit</button></div>').join("") +
+        '</div><button data-action="new-note">New note</button></div>');
+}
+function noteForm(id?: string) {
+    const n = personal.notes.find(x => x.id === id);
+    const note = n || { id: crypto.randomUUID(), title: "", body: "", pinned: false, created: Date.now(), modified: Date.now() };
+    if (!n) { personal.notes.push(note); savePersonal(); }
+    modal("Edit note", '<div class="reze-form"><label>Title<input data-note-field="title" data-id="' + esc(note.id) + '" maxlength="100" value="' + esc(note.title) + '"></label>' +
+        '<label>Note<textarea data-note-field="body" data-id="' + esc(note.id) + '" maxlength="20000" rows="9">' + esc(note.body) + '</textarea></label>' +
+        '<small>Autosaved · Created ' + new Date(note.created).toLocaleString() + ' · Modified <span data-note-modified>' + new Date(note.modified).toLocaleString() + '</span></small>' +
+        '<button data-action="pin-note" data-id="' + esc(note.id) + '">' + (note.pinned ? "Unpin" : "Pin") + '</button><button data-action="delete-note" data-id="' + esc(note.id) + '">Delete note</button><button data-action="notes">All notes</button></div>');
+}
+function notificationsModal() {
+    modal("Notification center", '<div class="reze-stack">' + (personal.notices.map(n => '<div class="reze-list-row"><span>' + (n.read ? "" : "● ") + esc(n.text) + '<small> · ' + new Date(n.time).toLocaleString() + '</small></span><button data-action="dismiss-notice" data-id="' + esc(n.id) + '">Dismiss</button></div>').join("") || "<p>No notifications.</p>") +
+        '<button data-action="read-notices">Mark all read</button><button data-action="clear-notices">Clear all</button></div>');
+}
+function agendaModal() {
+    const events = [...prefs.events].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    modal("Calendar agenda", '<div class="reze-stack">' + (events.map(e => '<div class="reze-list-row"><span>' + esc(e.date + " " + e.time + " · " + e.title) + '<small> ' + esc(e.description || "") + '</small></span><button data-action="edit-event" data-id="' + esc(e.id) + '">Edit</button></div>').join("") || "<p>No events yet.</p>") + '<button data-action="new-event">Add event</button></div>');
 }
 async function action(name: string, id = "") {
     switch (name) {
@@ -449,6 +674,34 @@ async function action(name: string, id = "") {
         case "command-home": palette(); break;
         case "settings": settingsModal(); break;
         case "settings-tab": settingsModal(id); break;
+        case "layout": layoutModal(); break;
+        case "widget-up": case "widget-down": {
+            const items = prefs.layout === "custom" ? prefs.layoutItems : presetItems(prefs.layout);
+            const i = items.findIndex(x => x.id === id);
+            const next = items[i + (name === "widget-up" ? -1 : 1)];
+            if (next) moveWidget(id, next.id);
+            break;
+        }
+        case "delete-layout": {
+            const value = dialog?.querySelector<HTMLSelectElement>("[data-layout-mode]")?.value || "";
+            if (value.startsWith("saved:")) { prefs.savedLayouts.splice(Number(value.slice(6)), 1); selectedLayout = -1; save(); layoutModal(); }
+            else notify("Select a saved preset to delete.");
+            break;
+        }
+        case "notes": notesModal(); break;
+        case "new-note": noteForm(); break;
+        case "edit-note": noteForm(id); break;
+        case "pin-note": {
+            const note = personal.notes.find(n => n.id === id);
+            if (note) { note.pinned = !note.pinned; note.modified = Date.now(); savePersonal(); renderPersonal(); noteForm(id); }
+            break;
+        }
+        case "delete-note": personal.notes = personal.notes.filter(n => n.id !== id); savePersonal(); renderPersonal(); notesModal(); break;
+        case "notifications": notificationsModal(); break;
+        case "dismiss-notice": personal.notices = personal.notices.filter(n => n.id !== id); savePersonal(); renderPersonal(); notificationsModal(); break;
+        case "read-notices": personal.notices.forEach(n => n.read = true); savePersonal(); renderPersonal(); notificationsModal(); break;
+        case "clear-notices": personal.notices = []; savePersonal(); renderPersonal(); notificationsModal(); break;
+        case "agenda": agendaModal(); break;
         case "gallery": galleryModal(); break;
         case "select-art": changeArt(id); closeModal(); break;
         case "daily-view": changeArt(id); break;
@@ -461,7 +714,14 @@ async function action(name: string, id = "") {
             urls.delete(id); prefs.uploads = prefs.uploads.filter(a => a.id !== id);
             if (prefs.artwork === id) prefs.artwork = "portrait";
             if (prefs.mainArt === id) prefs.mainArt = "main";
-            save(); applyAppearance(); galleryModal(); break;
+            if (prefs.discordBackground === id) prefs.discordBackground = "";
+            if (prefs.dashboardBackground === id) prefs.dashboardBackground = "";
+            if (prefs.cityArt === id) prefs.cityArt = "city";
+            if (prefs.cityAlt === id) prefs.cityAlt = "city-alt";
+            if (prefs.eyeArt === id) prefs.eyeArt = "eye";
+            if (prefs.eyeAlt === id) prefs.eyeAlt = "eye-alt";
+            prefs.favorite = prefs.favorite.filter(x => x !== id);
+            save(); void updateDiscordBackground(); applyAppearance(); galleryModal(); break;
         case "toggle-slide": prefs.slideshow = !prefs.slideshow; save(); notify("Slideshow " + (prefs.slideshow ? "on" : "off")); break;
         case "toggle-animation": prefs.animations = !prefs.animations; save(); applyAppearance(); notify("Animations " + (prefs.animations ? "on" : "off")); break;
         case "day": eventDay(id); break;
@@ -486,6 +746,8 @@ async function action(name: string, id = "") {
         case "clear-log": logLines = []; renderLog(); break;
         case "log-details": modal("Session log", '<div class="reze-stack">' + logLines.map(l => '<p>' + esc(l.time + " · " + l.text) + '</p>').join("") + '</div>'); break;
         case "library": libraryModal(); break;
+        case "queue": queueModal(); break;
+        case "expand-player": expandedPlayerModal(); break;
         case "edit-track": trackForm(id); break;
         case "new-playlist": playlistForm(false); break;
         case "edit-playlist": playlistForm(true); break;
@@ -495,6 +757,8 @@ async function action(name: string, id = "") {
         case "prev-track": await stepTrack(-1); break;
         case "next-track": await stepTrack(1); break;
         case "mute": prefs.muted = !prefs.muted; if (audio) audio.muted = prefs.muted; save(); renderPlayer(); break;
+        case "shuffle": prefs.shuffle = !prefs.shuffle; save(); renderPlayer(); break;
+        case "repeat": prefs.repeat = !prefs.repeat; save(); renderPlayer(); break;
         case "delete-track":
             if (currentTrack === id) { audio?.pause(); currentTrack = ""; }
             await media(id, null); await media("cover-" + id, null); prefs.tracks = prefs.tracks.filter(t => t.id !== id);
@@ -505,10 +769,26 @@ async function action(name: string, id = "") {
             prefs = { ...cloneDefaults(), uploads: prefs.uploads, events: prefs.events, tracks: prefs.tracks, playlists: prefs.playlists, shortcuts: prefs.shortcuts };
             save(); applyAppearance(); renderCity(); settingsModal("Appearance"); break;
         case "command":
+            rememberCommand(id);
             closeModal();
+            if (id.startsWith("note:")) { noteForm(id.slice(5)); break; }
+            if (id.startsWith("event:")) {
+                const event = prefs.events.find(e => e.id === id.slice(6));
+                if (event) eventDay(event.date);
+                break;
+            }
+            if (id.startsWith("track:")) { await playTrack(id.slice(6)); break; }
+            if (id.startsWith("art:")) { changeArt(id.slice(4)); break; }
+            if (id.startsWith("link:")) { await action("shortcut", id.slice(5)); break; }
             if (id.startsWith("panel:")) {
                 const name = id.slice(6);
                 const panel = q(".reze-" + name);
+                if (panel?.hidden) {
+                    customLayout();
+                    const item = prefs.layoutItems.find(x => x.id === name);
+                    if (item) item.visible = true;
+                    save(); applyAppearance();
+                }
                 panel?.setAttribute("tabindex", "-1"); panel?.focus(); break;
             }
             await action(id); break;
@@ -525,8 +805,27 @@ async function onClick(event: Event) {
 async function onChange(event: Event) {
     const el = event.target as HTMLInputElement;
     try {
-        if (el.dataset.upload === "art" && el.files?.[0]) await uploadArt(el.files[0]);
+        if (el.hasAttribute("data-layout-mode")) {
+            if (el.value.startsWith("saved:")) {
+                selectedLayout = Number(el.value.slice(6));
+                const saved = prefs.savedLayouts[selectedLayout];
+                if (saved) { prefs.layoutItems = validateItems(saved.items); prefs.layout = "custom"; }
+            } else { selectedLayout = -1; prefs.layout = el.value; }
+            save(); applyAppearance(); layoutModal();
+        }
+        if (el.hasAttribute("data-widget-visible") || el.hasAttribute("data-widget-width")) {
+            const id = el.closest<HTMLElement>("[data-widget-row]")?.dataset.widgetRow;
+            customLayout();
+            const item = prefs.layoutItems.find(x => x.id === id);
+            if (item) {
+                if (el.hasAttribute("data-widget-visible")) item.visible = el.checked;
+                else item.width = Number(el.value);
+                save(); applyAppearance();
+            }
+        }
+        if (el.dataset.upload === "art" && el.files?.[0]) { await validateMedia(el.files[0], "image"); await uploadArt(el.files[0]); }
         if (el.dataset.upload === "cover" && el.dataset.id && el.files?.[0]) {
+            await validateMedia(el.files[0], "image");
             await media("cover-" + el.dataset.id, el.files[0]);
             if (currentTrack === el.dataset.id) {
                 if (coverUrl) URL.revokeObjectURL(coverUrl);
@@ -536,17 +835,62 @@ async function onChange(event: Event) {
         }
         if (el.dataset.upload === "audio" && el.files) {
             for (const file of Array.from(el.files)) {
-                const id = uid(); await media(id, file);
-                prefs.tracks.push({ id, name: file.name.replace(/\.[^.]+$/, ""), artist: "Local file" });
+                try {
+                    await validateMedia(file, "audio");
+                    const id = uid(); await media(id, file);
+                    prefs.tracks.push({ id, name: file.name.replace(/\.[^.]+$/, ""), artist: "Local file" });
+                    save();
+                } catch (error) { reportError(error instanceof Error ? error.message : "Audio upload failed."); }
             }
             save(); libraryModal(); renderPlayer(); log("Local audio added");
         }
         if (el.hasAttribute("data-playlist")) { prefs.playlist = el.value; save(); libraryModal(); }
         if (el.dataset.toggle === "shuffle" || el.dataset.toggle === "repeat") { prefs[el.dataset.toggle] = el.checked; save(); }
-    } catch { notify("Local media storage is unavailable."); }
+    } catch (error) { reportError(error instanceof Error ? error.message : "Local media storage is unavailable."); }
 }
 function onInput(event: Event) {
     const el = event.target as HTMLInputElement;
+    if (["accent", "intensity", "transparency", "border", "fontSize", "scanlines"].includes(el.name) && root) {
+        const form = el.closest("form");
+        if (form) {
+            const data = new FormData(form);
+            const properties: Record<string, [string, (v: string) => string]> = {
+                accent: ["--reze-accent", v => v], intensity: ["--reze-brightness", v => String(Number(v) / 100)],
+                transparency: ["--reze-surface", v => String(Number(v) / 100)], border: ["--reze-border-opacity", v => String(Number(v) / 100)],
+                fontSize: ["--reze-font-size", v => v + "px"], scanlines: ["--reze-scanline", v => String(Number(v) / 100)]
+            };
+            const [property, format] = properties[el.name];
+            root.style.setProperty(property, format(String(data.get(el.name) || "")));
+        }
+    }
+    if (["discordBackground", "discordDim", "discordPosition"].includes(el.name)) {
+        const form = el.closest("form");
+        if (form) {
+            const data = new FormData(form);
+            void updateDiscordBackground({ discordBackground: String(data.get("discordBackground") || ""), discordDim: Number(data.get("discordDim")), discordPosition: String(data.get("discordPosition") || "center") });
+        }
+    }
+    if (el.name === "dashboardBackground" || el.name === "dashboardDim") {
+        const form = el.closest("form");
+        if (form) {
+            const data = new FormData(form);
+            applyDashboardWallpaper(String(data.get("dashboardBackground") || ""), Number(data.get("dashboardDim")));
+        }
+    }
+    if (el.hasAttribute("data-note-search")) {
+        const search = el.value.toLowerCase();
+        dialog?.querySelectorAll<HTMLElement>("[data-note-text]").forEach(row => row.hidden = !row.dataset.noteText?.toLowerCase().includes(search));
+    }
+    if (el.dataset.noteField === "title" || el.dataset.noteField === "body") {
+        const note = personal.notes.find(n => n.id === el.dataset.id);
+        if (note) {
+            note[el.dataset.noteField] = el.value; note.modified = Date.now();
+            if (!savePersonal()) notify("Notes could not be saved.");
+            const modified = dialog?.querySelector("[data-note-modified]");
+            if (modified) modified.textContent = new Date(note.modified).toLocaleString();
+            renderPersonal();
+        }
+    }
     if (el.hasAttribute("data-volume")) { prefs.volume = Number(el.value); if (audio) audio.volume = prefs.volume; save(); }
     if (el.hasAttribute("data-seek") && audio?.duration) audio.currentTime = Number(el.value) / 100 * audio.duration;
 }
@@ -557,7 +901,13 @@ function onSubmit(event: Event) {
     const f = new FormData(form);
     const val = (name: string) => String(f.get(name) || "").trim();
     const id = val("id") || uid();
-    if (form.dataset.form === "event") {
+    if (form.dataset.form === "layout-save") {
+        if (!val("name")) return;
+        const items = prefs.layout === "custom" ? prefs.layoutItems : presetItems(prefs.layout);
+        prefs.savedLayouts = prefs.savedLayouts.filter(p => p.name !== val("name")).concat({ name: val("name"), items: validateItems(items) }).slice(-20);
+        selectedLayout = prefs.savedLayouts.length - 1;
+        save(); layoutModal();
+    } else if (form.dataset.form === "event") {
         const item = { id, title: val("title"), date: val("date"), time: val("time"), description: val("description"), important: f.has("important") };
         prefs.events = prefs.events.filter(e => e.id !== id).concat(item);
         save(); renderCalendar(); eventDay(item.date); log("Calendar event saved");
@@ -583,25 +933,33 @@ function onSubmit(event: Event) {
             try { zones.forEach(z => new Intl.DateTimeFormat("en", { timeZone: z }).format()); }
             catch { notify("Invalid time zone. Use an IANA name."); return; }
             prefs.zones = zones;
+            prefs.hour12 = f.has("hour12");
         }
         if (activeSettingsTab === "Appearance") {
             prefs.accent = val("accent"); prefs.intensity = Number(val("intensity")); prefs.transparency = Number(val("transparency"));
             prefs.border = Number(val("border")); prefs.glow = f.has("glow"); prefs.font = val("font");
+            prefs.fontSize = Number(val("fontSize")); prefs.scanlines = Number(val("scanlines")); prefs.density = val("density");
+        } else if (activeSettingsTab === "Discord wallpaper") {
+            prefs.discordBackground = val("discordBackground"); prefs.discordDim = Number(val("discordDim")); prefs.discordPosition = val("discordPosition");
+            prefs.dashboardBackground = val("dashboardBackground"); prefs.dashboardDim = Number(val("dashboardDim"));
         } else if (activeSettingsTab === "Artwork") {
             prefs.artwork = val("artwork"); prefs.position = val("position"); prefs.fit = val("fit");
             prefs.slideshow = f.has("slideshow"); prefs.interval = Number(val("interval"));
+            prefs.eyeArt = val("eyeArt"); prefs.eyeAlt = val("eyeAlt");
         } else if (activeSettingsTab === "Behavior") {
-            prefs.animations = f.has("animations"); prefs.boot = f.has("boot"); prefs.cityRotate = f.has("cityRotate"); prefs.layout = val("layout");
+            prefs.animations = f.has("animations"); prefs.boot = f.has("boot"); prefs.cityRotate = f.has("cityRotate"); prefs.motion = val("motion");
+            prefs.eventReminders = f.has("eventReminders");
         } else if (activeSettingsTab === "Destinations") {
             prefs.mainTitle = val("mainTitle"); prefs.subtitle = val("subtitle"); prefs.destination = val("destination"); prefs.mainArt = val("mainArt");
             prefs.discordUrl = val("discordUrl"); prefs.cityArt = val("cityArt"); prefs.cityAlt = val("cityAlt"); renderCity();
         }
-        save(); applyAppearance(); renderZones(new Date()); closeModal(); notify("Settings saved");
+        save(); void updateDiscordBackground(); applyAppearance(); renderZones(new Date()); closeModal(); notify("Settings saved");
     }
 }
 export function tickFeatures(now: Date) {
     if (!root) return;
     renderCalendar(); renderZones(now); updatePlayer();
+    if (prefs.eventReminders) checkReminders(prefs.events, now);
     const next = prefs.events.map(e => ({ event: e, at: new Date(e.date + "T" + e.time).getTime() }))
         .filter(e => e.at >= now.getTime()).sort((a, b) => a.at - b.at)[0];
     const upcoming = q("[data-upcoming]");
@@ -621,15 +979,19 @@ export function mountFeatures(host: HTMLElement, close: () => void) {
     month = new Date(new Date().getFullYear(), new Date().getMonth(), 1); calendarKey = "";
     lastSlide = lastCity = Date.now();
     root.insertAdjacentHTML("beforeend", '<div class="reze-notice" data-notice role="status"></div>');
+    q(".reze-layout")?.insertAdjacentHTML("beforeend",
+        '<section class="reze-panel reze-notes"><div class="reze-panel-head"><span>12 / NOTES</span><button data-action="notes">Open</button></div><div class="reze-personal-list" data-note-preview></div></section>' +
+        '<section class="reze-panel reze-notifications"><div class="reze-panel-head"><span>13 / NOTIFICATIONS</span><button data-action="notifications">Open</button></div><div class="reze-personal-list" data-notice-preview></div></section>');
     const calendarHead = q(".reze-calendar .reze-panel-head");
     if (calendarHead) calendarHead.innerHTML = '<span>04 / CALENDAR</span><span><button data-action="month-prev" aria-label="Previous month">‹</button><button data-action="month-next" aria-label="Next month">›</button></span>';
     q(".reze-calendar-date")?.insertAdjacentHTML("afterend", '<button class="reze-upcoming" data-action="today" data-upcoming>Events</button>');
+    q(".reze-calendar .reze-panel-head")?.insertAdjacentHTML("beforeend", '<button data-action="agenda" aria-label="Open agenda">Agenda</button>');
     q(".reze-hero-art")?.insertAdjacentHTML("beforeend", '<div class="reze-gallery-controls"><button data-action="prev-art" aria-label="Previous artwork">‹</button><button data-action="gallery" data-art-name>Gallery</button><button data-action="next-art" aria-label="Next artwork">›</button><button data-action="toggle-slide" aria-label="Toggle slideshow">Auto</button></div>');
     q(".reze-hero-art")?.insertAdjacentHTML("beforeend", '<button class="reze-daily" data-action="daily-view" data-daily></button>');
-    q(".reze-topline")?.insertAdjacentHTML("beforeend", '<button class="reze-command-trigger" data-action="command-home" title="Command palette">⌘ / Ctrl K</button>');
+    q(".reze-topline")?.insertAdjacentHTML("beforeend", '<div class="reze-top-actions"><button data-action="layout">Layout</button><button data-action="settings">Settings</button><button class="reze-command-trigger" data-action="command-home" title="Command palette">Ctrl K</button></div>');
     const discord = q(".reze-discord-mark");
-    if (discord) discord.insertAdjacentHTML("beforeend", '<div class="reze-discord-status"><span>VENCORD · ' + (navigator.onLine ? "ONLINE" : "OFFLINE") + '</span><button data-action="discord">Open Discord ↗</button></div>');
-    q(".reze-city .reze-panel-head")?.insertAdjacentHTML("beforeend", '<span><button data-action="city-next" aria-label="Next city">›</button><button data-action="city-toggle" aria-label="Toggle city rotation">Auto</button></span>');
+    if (discord) discord.insertAdjacentHTML("beforeend", '<div class="reze-discord-status"><span>VENCORD CLIENT</span><button data-action="discord">Open Discord ↗</button></div>');
+    q(".reze-city .reze-panel-head")?.insertAdjacentHTML("beforeend", '<span><button data-action="city-next" aria-label="Previous city">‹</button><button data-action="city-next" aria-label="Next city">›</button><button data-action="city-toggle" aria-label="Toggle city rotation">Auto</button></span>');
     q(".reze-city-art")?.insertAdjacentHTML("beforeend", '<span class="reze-city-label" data-city-name></span>');
     q(".reze-log .reze-panel-head")?.insertAdjacentHTML("beforeend", '<span><button data-action="log-details">Details</button> <button data-action="clear-log">Clear</button></span>');
     q(".reze-links .reze-panel-head")?.insertAdjacentHTML("beforeend", '<button data-action="shortcuts" aria-label="Manage shortcuts">Edit</button>');
@@ -641,14 +1003,18 @@ export function mountFeatures(host: HTMLElement, close: () => void) {
     root.addEventListener("click", onClick); root.addEventListener("change", onChange); root.addEventListener("input", onInput); root.addEventListener("submit", onSubmit);
     keyListener = event => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && root?.isConnected && !root.classList.contains("is-closing")) {
+            if (dialog?.querySelector("[data-command-search]")) { event.preventDefault(); palette(); return; }
+            if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]")) return;
             event.preventDefault(); palette();
         }
     };
     document.addEventListener("keydown", keyListener, true);
-    applyAppearance(); renderCity(); renderCalendar(); renderZones(new Date()); renderPlayer();
+    document.addEventListener("visibilitychange", onVisibility);
+    applyAppearance(); renderCity(); renderCalendar(); renderZones(new Date()); renderPlayer(); renderPersonal();
     if (audio && !audio.paused) visualize();
     logLines = [];
-    const lines = ["BOOT SIMULATION / REZE initializing", "Core interface .......... READY", "UI engine ............... READY", "Motion layer ............ " + (prefs.animations ? "ENABLED" : "DISABLED"), "Audio library ........... LOCAL", "Preferences ............. LOADED", "Dashboard ............... READY", "ACCESS GRANTED"];
+    const lines = ["Dashboard mounted", "Preferences loaded from local storage", "Local library · " + prefs.tracks.length + " tracks",
+        "Motion preference · " + (prefs.animations ? prefs.motion : "off"), "Calendar · " + prefs.events.length + " events", "Session ready"];
     if (prefs.boot && prefs.animations && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         let i = 0;
         bootTimer = window.setInterval(() => { if (i < lines.length) log(lines[i++]); else clearInterval(bootTimer); }, 220);
@@ -663,12 +1029,15 @@ export function mountFeatures(host: HTMLElement, close: () => void) {
 export function unmountFeatures(preserveAudio = false) {
     generation++;
     clearInterval(bootTimer);
+    clearTimeout(noticeTimer);
+    document.removeEventListener("visibilitychange", onVisibility);
     if (root) { root.removeEventListener("click", onClick); root.removeEventListener("change", onChange); root.removeEventListener("input", onInput); root.removeEventListener("submit", onSubmit); }
     if (keyListener) document.removeEventListener("keydown", keyListener, true);
     keyListener = undefined;
     closeModal();
     cancelAnimationFrame(audioFrame);
     if (!preserveAudio) {
+        playbackRequest++;
         audio?.pause(); audio = undefined;
         source?.disconnect(); analyser?.disconnect(); void context?.close(); context = undefined; analyser = undefined; source = undefined;
         if (audioUrl) URL.revokeObjectURL(audioUrl);
