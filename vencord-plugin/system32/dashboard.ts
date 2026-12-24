@@ -1,8 +1,16 @@
+import { SettingsRouter } from "@webpack/common";
+import { startMotion, stopMotion } from "./motion";
+import { mountFeatures, unmountFeatures, tickFeatures } from "./features";
+
 let dashboard: HTMLElement | undefined;
 let clockInterval: number | undefined;
 let closeTimeout: number | undefined;
 let lastSpaceAt = 0;
 let keyHandler: ((event: KeyboardEvent) => void) | undefined;
+let calendarDay = "";
+let openedAt = 0;
+let previousFocus: HTMLElement | null = null;
+let eyeFrame = 0;
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -12,29 +20,15 @@ function updateLiveData() {
     const time = dashboard.querySelector<HTMLElement>("[data-live-time]");
     const date = dashboard.querySelector<HTMLElement>("[data-live-date]");
     const weekday = dashboard.querySelector<HTMLElement>("[data-live-weekday]");
-    const calendar = dashboard.querySelector<HTMLElement>("[data-calendar]");
-    const session = dashboard.querySelector<HTMLElement>("[data-session-time]");
 
     if (time) time.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
     if (date) date.textContent = now.toLocaleDateString(undefined, { month: "long", day: "2-digit", year: "numeric" }).toUpperCase();
     if (weekday) weekday.textContent = now.toLocaleDateString(undefined, { weekday: "long" }).toUpperCase();
-    if (session) session.textContent = now.toLocaleTimeString(undefined, { hour12: false });
+    const elapsed = Math.max(0, Math.floor((Date.now() - openedAt) / 1000));
+    const uptime = `${pad(Math.floor(elapsed / 3600))}:${pad(Math.floor(elapsed / 60) % 60)}:${pad(elapsed % 60)}`;
+    dashboard.querySelectorAll<HTMLElement>("[data-uptime]").forEach(el => el.textContent = uptime);
+    tickFeatures(now);
 
-    if (calendar) {
-        const year = now.getFullYear();
-        const month = now.getMonth();
-        const firstDay = new Date(year, month, 1).getDay();
-        const days = new Date(year, month + 1, 0).getDate();
-        const labels = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-        calendar.innerHTML = labels.map(label => `<span class="reze-day-label">${label}</span>`).join("");
-        for (let i = 0; i < firstDay; i++) calendar.insertAdjacentHTML("beforeend", '<span class="reze-day reze-empty"></span>');
-        for (let day = 1; day <= days; day++) {
-            const current = day === now.getDate();
-            calendar.insertAdjacentHTML("beforeend", `<span class="reze-day ${current ? "is-today" : ""}">${pad(day)}</span>`);
-        }
-        const monthLabel = dashboard.querySelector<HTMLElement>("[data-calendar-month]");
-        if (monthLabel) monthLabel.textContent = now.toLocaleDateString(undefined, { month: "long", year: "numeric" }).toUpperCase();
-    }
 }
 
 function makeDashboard() {
@@ -49,9 +43,8 @@ function makeDashboard() {
       </header>
       <main class="reze-layout">
         <section class="reze-panel reze-hero">
-          <div class="reze-panel-head"><span>01 / CORE</span><span>REZE.SYS</span></div>
-          <div class="reze-hero-art"><div class="reze-orbit orbit-one"></div><div class="reze-orbit orbit-two"></div><div class="reze-hero-sigil">零</div><div class="reze-hero-copy"><small>WELCOME BACK</small><h1>REZE<span>.</span></h1><p>YOUR SPACE. YOUR SIGNAL.</p></div></div>
-          <div class="reze-hero-foot"><span><i></i> ALL SYSTEMS OPERATIONAL</span><span>ACCESS GRANTED <b>↗</b></span></div>
+          <div class="reze-panel-head"><span>01 / REZE</span><span>VISUAL FEED</span></div>
+          <div class="reze-hero-art" role="img" aria-label="Dark anime portrait with red eyes"></div>
         </section>
         <section class="reze-panel reze-audio">
           <div class="reze-panel-head"><span>02 / AUDIO VISUALIZER</span><span>LIVE</span></div>
@@ -59,10 +52,8 @@ function makeDashboard() {
           <div class="reze-audio-foot"><span>◀</span><span class="reze-play">Ⅱ</span><span>▶</span><div class="reze-volume"><i></i></div><small>VISUAL</small></div>
         </section>
         <section class="reze-panel reze-activity">
-          <div class="reze-panel-head"><span>03 / CURRENT ACTIVITY</span><span>CLIENT</span></div>
-          <div class="reze-activity-main"><div class="reze-app-icon">◈</div><div><b>Discord</b><small>Community / Messages</small></div></div>
-          <div class="reze-data-lines"><div><span>CLIENT</span><b>VENCORD</b></div><div><span>MODE</span><b>READY</b></div><div><span>SESSION</span><b data-session-time>--:--:--</b></div></div>
-          <div class="reze-progress-label"><span>INTERFACE STATUS</span><b>100%</b></div><div class="reze-progress"><i></i></div>
+          <div class="reze-panel-head"><span>03 / DISCORD</span><span>CLIENT</span></div>
+          <div class="reze-discord-mark" role="img" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7368 19.7368 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2793-.5495-1.8722-.8923a.0777.0777 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.6988.7688 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9496-1.5219 6.0023-3.0294a.0757.0757 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.157-2.4189 1.2107 0 2.1756 1.0952 2.1567 2.419 0 1.3332-.9466 2.4189-2.1568 2.4189Z"/></svg></div>
         </section>
         <section class="reze-panel reze-calendar">
           <div class="reze-panel-head"><span>04 / CALENDAR</span><span>LOCAL DATE</span></div>
@@ -77,10 +68,10 @@ function makeDashboard() {
         <section class="reze-panel reze-links">
           <div class="reze-panel-head"><span>06 / QUICK ACCESS</span><span>SHORTCUTS</span></div>
           <div class="reze-link-grid">
-            <div><b>01</b><span>DISCORD</span><small>OPEN CHAT ↗</small></div>
-            <div><b>02</b><span>SETTINGS</span><small>CLIENT CONFIG</small></div>
-            <div><b>03</b><span>COMMUNITY</span><small>SERVER SPACE</small></div>
-            <div><b>04</b><span>GITHUB</span><small>SOURCE CODE ↗</small></div>
+            <button type="button" data-enter><b>01</b><span>DISCORD</span><small>OPEN CHAT ↗</small></button>
+            <button type="button" data-settings><b>02</b><span>SETTINGS</span><small>CLIENT CONFIG</small></button>
+            <a href="https://docs.vencord.dev/" target="_blank" rel="noreferrer"><b>03</b><span>DOCS</span><small>VENCORD ↗</small></a>
+            <a href="https://github.com/oohhhyyaa1/system32-vencord" target="_blank" rel="noreferrer"><b>04</b><span>GITHUB</span><small>SOURCE CODE ↗</small></a>
           </div>
         </section>
         <section class="reze-panel reze-world">
@@ -88,23 +79,43 @@ function makeDashboard() {
           <div class="reze-world-clock"><div><small>LOCAL TIME</small><b data-world-local>--:--</b><span>YOUR DEVICE</span></div><div><small>UTC</small><b data-world-utc>--:--</b><span>UNIVERSAL</span></div></div>
           <div class="reze-world-map"><span>●</span><i></i><i></i><i></i></div>
         </section>
-        <button class="reze-panel reze-enter" type="button" data-enter>
+        <button class="reze-panel reze-enter" type="button" data-action="mainframe">
           <span class="reze-panel-head"><span>08 / MAINFRAME</span><span>READY ↗</span></span>
           <span class="reze-enter-title">ENTER DISCORD <b>↗</b></span>
           <span class="reze-enter-sub">RETURN TO YOUR MESSAGES AND SERVERS</span>
           <span class="reze-enter-hint">CLICK HERE OR DOUBLE-TAP SPACE</span>
         </button>
+        <section class="reze-panel reze-city">
+          <div class="reze-panel-head"><span>09 / CITY FEED</span><span>CAM 01</span></div>
+          <div class="reze-city-art" role="img" aria-label="Night city with illuminated trees"></div>
+        </section>
+        <section class="reze-panel reze-eyes">
+          <div class="reze-panel-head"><span>11 / EYE FEED</span><button type="button" data-eye-next aria-label="Switch eye artwork">NEXT ↗</button></div>
+          <div class="reze-eye-art" role="img" aria-label="Anime eye close-up"></div>
+        </section>
+        <section class="reze-panel reze-resources">
+          <div class="reze-panel-head"><span>10 / RESOURCES</span><span>LOCAL</span></div>
+          <div class="reze-data-lines"><div><span>CPU THREADS</span><b data-cpu>—</b></div><div><span>JS HEAP</span><b data-mem>—</b></div><div><span>NETWORK</span><b data-network>—</b></div><div><span>UPTIME</span><b data-uptime>00:00:00</b></div></div>
+        </section>
       </main>
-      <footer class="reze-footer"><span>REZE INTERFACE <small>ALL SYSTEMS OPERATIONAL</small></span><span>CPU <b>--</b></span><span>MEM <b>--</b></span><span>NETWORK <b>CONNECTED</b></span><span>UPTIME <b data-session-time>--:--:--</b></span><span class="reze-footer-date">EST. 2026</span></footer>
+      <footer class="reze-footer"><span>REZE INTERFACE <small>ALL SYSTEMS OPERATIONAL</small></span><span>CPU <b data-cpu>—</b></span><span>MEM <b data-mem>—</b></span><span>NETWORK <b data-network>—</b></span><span>UPTIME <b data-uptime>00:00:00</b></span><span class="reze-footer-date">EST. 2026</span></footer>
     `;
     root.querySelectorAll("[data-enter]").forEach(button => button.addEventListener("click", hideDashboard));
+    root.querySelector("[data-settings]")?.addEventListener("click", () => {
+        hideDashboard();
+        SettingsRouter.openUserSettings();
+    });
+    root.querySelector("[data-eye-next]")?.addEventListener("click", () => {
+        eyeFrame = (eyeFrame + 1) % 2;
+        root.querySelector(".reze-eyes")?.classList.toggle("alternate", eyeFrame === 1);
+    });
+    root.querySelector(".reze-eyes")?.classList.toggle("alternate", eyeFrame === 1);
     return root;
 }
 
 function startLiveClock() {
     window.clearInterval(clockInterval);
-    updateLiveData();
-    clockInterval = window.setInterval(() => {
+    const tick = () => {
         updateLiveData();
         if (!dashboard) return;
         const now = new Date();
@@ -112,7 +123,16 @@ function startLiveClock() {
         const utc = dashboard.querySelector<HTMLElement>("[data-world-utc]");
         if (local) local.textContent = now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
         if (utc) utc.textContent = now.toISOString().slice(11, 16);
-    }, 1000);
+        const mem = dashboard.querySelectorAll<HTMLElement>("[data-mem]");
+        const cpu = dashboard.querySelectorAll<HTMLElement>("[data-cpu]");
+        const network = dashboard.querySelectorAll<HTMLElement>("[data-network]");
+        const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+        cpu.forEach(el => el.textContent = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} THREADS` : "N/A");
+        mem.forEach(el => el.textContent = memory ? `${Math.round(memory.usedJSHeapSize / 1048576)} MB` : "N/A");
+        network.forEach(el => el.textContent = navigator.onLine ? "ONLINE" : "OFFLINE");
+    };
+    tick();
+    clockInterval = window.setInterval(tick, 1000);
 }
 
 function showDashboard() {
@@ -120,11 +140,20 @@ function showDashboard() {
     if (dashboard?.isConnected) {
         dashboard.classList.remove("is-closing");
         dashboard.classList.add("is-visible");
+        startMotion(dashboard);
         startLiveClock();
         return;
     }
     dashboard = makeDashboard();
+    calendarDay = "";
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dashboard.setAttribute("role", "dialog");
+    dashboard.setAttribute("aria-label", "REZE dashboard");
+    dashboard.tabIndex = -1;
     document.body.appendChild(dashboard);
+    mountFeatures(dashboard, hideDashboard);
+    startMotion(dashboard);
+    dashboard.focus();
     requestAnimationFrame(() => dashboard?.classList.add("is-visible"));
     startLiveClock();
 }
@@ -134,7 +163,10 @@ function hideDashboard() {
     dashboard.classList.remove("is-visible");
     dashboard.classList.add("is-closing");
     window.clearInterval(clockInterval);
+    stopMotion();
+    previousFocus?.focus();
     closeTimeout = window.setTimeout(() => {
+        unmountFeatures(true);
         dashboard?.remove();
         dashboard = undefined;
     }, 380);
@@ -146,6 +178,7 @@ function isTypingTarget(target: EventTarget | null) {
 }
 
 export function startDashboard() {
+    if (!openedAt) openedAt = Date.now();
     showDashboard();
     if (keyHandler) return;
     keyHandler = event => {
@@ -164,6 +197,8 @@ export function startDashboard() {
 }
 
 export function stopDashboard() {
+    stopMotion();
+    unmountFeatures();
     window.clearInterval(clockInterval);
     window.clearTimeout(closeTimeout);
     if (keyHandler) document.removeEventListener("keydown", keyHandler);
@@ -171,4 +206,6 @@ export function stopDashboard() {
     dashboard?.remove();
     dashboard = undefined;
     lastSpaceAt = 0;
+    openedAt = 0;
+    calendarDay = "";
 }

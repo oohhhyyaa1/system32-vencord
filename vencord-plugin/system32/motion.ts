@@ -1,161 +1,92 @@
-type Particle = {
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    radius: number;
-    alpha: number;
-};
+import * as THREE from "three";
 
-let canvas: HTMLCanvasElement | undefined;
-let context: CanvasRenderingContext2D | null = null;
-let particles: Particle[] = [];
-let frame = 0;
-let resizeObserver: ResizeObserver | undefined;
-let reducedMotion: MediaQueryList | undefined;
-let pointerX = 0;
-let pointerY = 0;
-let width = 0;
-let height = 0;
-let running = false;
+let cleanup: (() => void) | undefined;
 
-const PARTICLE_COUNT = 72;
-const MAX_DPR = 1.5;
-
-function resize() {
-    if (!canvas || !context) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    canvas.style.width = width + "px";
-    canvas.style.height = height + "px";
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-function createParticles() {
-    particles = Array.from({ length: PARTICLE_COUNT }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.12,
-        vy: (Math.random() - 0.5) * 0.12,
-        radius: Math.random() * 1.4 + 0.45,
-        alpha: Math.random() * 0.45 + 0.12
-    }));
-}
-
-function draw() {
-    if (!running || document.hidden || !canvas || !context) return;
-
-    context.clearRect(0, 0, width, height);
-    const motionScale = reducedMotion?.matches ? 0 : 1;
-
-    for (const particle of particles) {
-        particle.x += particle.vx * motionScale;
-        particle.y += particle.vy * motionScale;
-
-        if (particle.x < -10) particle.x = width + 10;
-        if (particle.x > width + 10) particle.x = -10;
-        if (particle.y < -10) particle.y = height + 10;
-        if (particle.y > height + 10) particle.y = -10;
-
-        const px = particle.x + pointerX * 7;
-        const py = particle.y + pointerY * 7;
-
-        context.beginPath();
-        context.arc(px, py, particle.radius, 0, Math.PI * 2);
-        context.fillStyle = `rgba(255, 75, 103, ${particle.alpha})`;
-        context.fill();
+/** A lightweight, transparent WebGL layer for the dashboard. */
+export function startMotion(host: HTMLElement) {
+    stopMotion();
+    if (host.classList.contains("reze-no-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
+    } catch {
+        return; // CSS artwork remains available when WebGL is unavailable.
     }
-
-    for (let i = 0; i < particles.length; i++) {
-        const a = particles[i];
-        for (let j = i + 1; j < particles.length; j++) {
-            const b = particles[j];
-            const dx = (a.x + pointerX * 7) - (b.x + pointerX * 7);
-            const dy = (a.y + pointerY * 7) - (b.y + pointerY * 7);
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            if (distance < 118) {
-                context.beginPath();
-                context.moveTo(a.x + pointerX * 7, a.y + pointerY * 7);
-                context.lineTo(b.x + pointerX * 7, b.y + pointerY * 7);
-                context.strokeStyle = `rgba(239, 57, 86, ${(1 - distance / 118) * 0.12})`;
-                context.lineWidth = 0.7;
-                context.stroke();
-            }
-        }
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(55, 1, .1, 100);
+    camera.position.z = 22;
+    const positions = new Float32Array(220 * 3);
+    for (let i = 0; i < 220; i++) {
+        positions[i * 3] = (Math.random() - .5) * 44;
+        positions[i * 3 + 1] = (Math.random() - .5) * 27;
+        positions[i * 3 + 2] = (Math.random() - .5) * 12;
     }
-
-    if (!reducedMotion?.matches) frame = requestAnimationFrame(draw);
-}
-
-function onReducedMotionChange() {
-    if (reducedMotion?.matches) {
-        cancelAnimationFrame(frame);
-        draw();
-    } else if (running && !document.hidden) {
-        frame = requestAnimationFrame(draw);
-    }
-}
-
-function onPointerMove(event: PointerEvent) {
-    pointerX = (event.clientX / Math.max(1, width) - 0.5) * 2;
-    pointerY = (event.clientY / Math.max(1, height) - 0.5) * 2;
-}
-
-function onVisibilityChange() {
-    if (document.hidden) {
-        cancelAnimationFrame(frame);
-    } else if (running) {
-        frame = requestAnimationFrame(draw);
-    }
-}
-
-export function startMotion() {
-    if (running || !document.body) return;
-    running = true;
-
-    const host = document.querySelector("#app-mount") ?? document.body;
-    canvas = document.createElement("canvas");
-    canvas.id = "system32-motion-canvas";
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const material = new THREE.PointsMaterial({ color: 0xff3957, size: .065, transparent: true, opacity: .65, depthWrite: false, blending: THREE.AdditiveBlending });
+    const points = new THREE.Points(geometry, material);
+    scene.add(points);
+    const canvas = renderer.domElement;
+    canvas.className = "reze-webgl";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.8;";
     host.prepend(canvas);
-    context = canvas.getContext("2d", { alpha: true });
-
-    if (!context) {
-        canvas.remove();
-        canvas = undefined;
-        running = false;
-        return;
-    }
-
-    reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0, last = 0, pointerX = 0, pointerY = 0;
+    let active = true;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setClearColor(0, 0);
+    const resize = () => {
+        const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        renderer.render(scene, camera);
+    };
+    const move = (event: PointerEvent) => {
+        pointerX = (event.clientX / Math.max(1, window.innerWidth) - .5) * .8;
+        pointerY = -(event.clientY / Math.max(1, window.innerHeight) - .5) * .5;
+    };
+    const render = (time: number) => {
+        if (!active || document.hidden) return;
+        if (time - last >= 33) {
+            last = time;
+            if (!reduced.matches) {
+                points.rotation.y += .0007;
+                points.rotation.x += .00015;
+                camera.position.x += (pointerX - camera.position.x) * .04;
+                camera.position.y += (pointerY - camera.position.y) * .04;
+            }
+            renderer.render(scene, camera);
+        }
+        if (!reduced.matches) frame = requestAnimationFrame(render);
+    };
+    const resume = () => {
+        cancelAnimationFrame(frame);
+        last = 0;
+        if (!document.hidden && active) frame = requestAnimationFrame(render);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    window.addEventListener("pointermove", move, { passive: true });
+    document.addEventListener("visibilitychange", resume);
+    reduced.addEventListener("change", resume);
     resize();
-    createParticles();
-    resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(host);
-    window.addEventListener("resize", resize, { passive: true });
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    reducedMotion.addEventListener("change", onReducedMotionChange);
-    frame = requestAnimationFrame(draw);
+    resume();
+    cleanup = () => {
+        active = false;
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+        window.removeEventListener("pointermove", move);
+        document.removeEventListener("visibilitychange", resume);
+        reduced.removeEventListener("change", resume);
+        geometry.dispose();
+        material.dispose();
+        renderer.dispose();
+        canvas.remove();
+    };
 }
 
 export function stopMotion() {
-    if (!running) return;
-    running = false;
-    cancelAnimationFrame(frame);
-    resizeObserver?.disconnect();
-    resizeObserver = undefined;
-    window.removeEventListener("resize", resize);
-    window.removeEventListener("pointermove", onPointerMove);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-    reducedMotion?.removeEventListener("change", onReducedMotionChange);
-    canvas?.remove();
-    canvas = undefined;
-    context = null;
-    particles = [];
-    reducedMotion = undefined;
+    cleanup?.();
+    cleanup = undefined;
 }

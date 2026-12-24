@@ -1,0 +1,212 @@
+/* REZE interface tokens and controls */
+#reze-dashboard {
+    --reze-accent: #f04462;
+    --reze-border-opacity: .25;
+    --reze-surface: .9;
+    --reze-brightness: .75;
+    --reze-bg: #09090d;
+    --reze-panel: #141116;
+    --reze-text: #eae2e5;
+    --reze-muted: #b9aeb5;
+    --reze-line: color-mix(in srgb, var(--reze-accent) calc(var(--reze-border-opacity) * 100%), transparent);
+    --r: var(--reze-accent);
+    --line: var(--reze-line);
+    color: var(--reze-text);
+    background: radial-gradient(ellipse at 78% 0%, #261018, transparent 52%), var(--reze-bg);
+    font: 400 clamp(10px, .88vw, 13px)/1.35 "Inter", "Segoe UI", sans-serif;
+}
+#reze-dashboard .reze-panel,
+#reze-dashboard .reze-topline,
+#reze-dashboard .reze-footer {
+    border-color: var(--reze-line);
+    background-color: color-mix(in srgb, var(--reze-panel) calc(var(--reze-surface) * 100%), transparent);
+    box-shadow: none;
+}
+#reze-dashboard .reze-panel { transition: border-color .22s ease; }
+#reze-dashboard .reze-panel:hover { border-color: color-mix(in srgb, var(--reze-accent) 65%, transparent); }
+#reze-dashboard .reze-panel-head {
+    color: var(--reze-accent); border-bottom: 1px solid var(--reze-line);
+    background: #100b11; font: 600 clamp(8px, .72vw, 11px)/1 "Space Grotesk", "Segoe UI", sans-serif;
+    letter-spacing: .11em;
+}
+#reze-dashboard .reze-brand { cursor: pointer; }
+#reze-dashboard .reze-brand b, #reze-dashboard .reze-enter-title {
+    font-family: "Space Grotesk", "Segoe UI", sans-serif; font-weight: 700;
+}
+#reze-dashboard .reze-topline .reze-brand { order: 0; }
+#reze-dashboard .reze-top-status { order: 1; font-family: "JetBrains Mono", Consolas, monospace; }
+#reze-dashboard .reze-command-trigger { order: 2; }
+#reze-dashboard .reze-minimize { order: 3; }
+#reze-dashboard .reze-command-trigger,
+#reze-dashboard .reze-panel-head button,
+#reze-dashboard .reze-gallery-controls button,
+#reze-dashboard .reze-discord-status button,
+#reze-dashboard .reze-player-controls button,
+#reze-dashboard .reze-upcoming {
+    color: var(--reze-muted); background: #1b1018; border: 1px solid var(--reze-line);
+    padding: 4px 8px; cursor: pointer; font: 500 10px/1.2 "Inter", "Segoe UI", sans-serif;
+}
+#reze-dashboard button:hover, #reze-dashboard a:hover { color: var(--reze-accent); }
+#reze-dashboard .reze-hero-art, #reze-dashboard .reze-city-art,
+#reze-dashboard .reze-log-art, #reze-dashboard .reze-enter { filter: brightness(calc(.45 + var(--reze-brightness) * .73)); }
+#reze-dashboard .reze-gallery-controls, #reze-dashboard .reze-daily {
+    position: absolute; z-index: 2; left: 8px; right: 8px;
+    background: rgba(9, 5, 10, .8); backdrop-filter: blur(6px);
+}
+#reze-dashboard .reze-gallery-controls { bottom: 8px; display: flex; gap: 4px; padding: 5px; }
+#reze-dashboard .reze-gallery-controls button:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#reze-dashboard .reze-daily { bottom: 49px; padding: 5px 7px; color: #eae2e5; font-size: 9px; letter-spacing: .06em; }
+#reze-dashboard .reze-art-fade { position: absolute; inset: 0; pointer-events: none; }
+#reze-dashboard .reze-discord-mark {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+#reze-dashboard .reze-discord-mark svg { width: min(32%, 6vh); }
+#reze-dashboard .reze-discord-status { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#reze-dashboard .reze-discord-status span { color: var(--reze-muted); font-size: 9px; letter-spacing: .1em; }
+#reze-dashboard .reze-player { display: flex; align-items: center; gap: 8px; padding: 7px 9px 3px; }
+#reze-dashboard .reze-player-info { min-width: 0; flex: 1; }
+#reze-dashboard .reze-player-info b, #reze-dashboard .reze-player-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#reze-dashboard .reze-player-info b { font: 600 clamp(11px, 1vw, 16px) "Space Grotesk", sans-serif; }
+#reze-dashboard .reze-player-info small { color: var(--reze-muted); font-size: 9px; }
+#reze-dashboard .reze-spectrum { display: flex; align-items: end; height: 25px; gap: 2px; overflow: hidden; }
+#reze-dashboard .reze-spectrum i { flex: 1; height: 3px; background: var(--reze-accent); opacity: .8; }
+#reze-dashboard .reze-player-controls, #reze-dashboard .reze-progress-row {
+    display: flex; align-items: center; gap: 5px; padding: 2px 9px;
+}
+#reze-dashboard input[type="range"] { min-width: 0; accent-color: var(--reze-accent); }
+#reze-dashboard .reze-player-controls input { width: 30%; flex: 1; }
+#reze-dashboard .reze-progress-row input { flex: 1; }
+#reze-dashboard .reze-progress-row small { color: var(--reze-muted); white-space: nowrap; font: 9px "JetBrains Mono", monospace; }
+#reze-dashboard .reze-calendar .reze-panel-head span:last-child { display: flex; gap: 3px; }
+#reze-dashboard .reze-calendar-grid { padding: 1px 6px; }
+#reze-dashboard .reze-calendar-grid button {
+    color: var(--reze-text); background: transparent; border: 0; padding: 1px 0;
+    font: 500 clamp(8px, .7vw, 11px) "JetBrains Mono", monospace; cursor: pointer;
+}
+#reze-dashboard .reze-calendar-grid .is-today { background: var(--reze-accent); color: #11060a; }
+#reze-dashboard .reze-calendar-grid .has-event { box-shadow: inset 0 -2px var(--reze-accent); }
+#reze-dashboard .reze-upcoming { display: block; max-width: calc(100% - 12px); margin: 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#reze-dashboard .reze-terminal {
+    font: 400 clamp(8px, .72vw, 12px)/1.4 "JetBrains Mono", Consolas, monospace;
+    color: var(--reze-muted); overflow: auto; scrollbar-width: thin;
+}
+#reze-dashboard .reze-terminal i { color: var(--reze-accent); font-style: normal; }
+#reze-dashboard .reze-links .reze-link-grid { position: relative; height: calc(100% - 42px); }
+#reze-dashboard .reze-manage-links { position: absolute; right: 5px; bottom: 4px; padding: 2px 5px !important; font-size: 8px !important; }
+#reze-dashboard .reze-world-clock { flex-wrap: wrap; gap: 4px; padding: 4px 7px; }
+#reze-dashboard .reze-world-clock div { flex: 1 1 40%; min-width: 0; }
+#reze-dashboard .reze-world-clock b { font: 700 clamp(12px, 1.5vw, 24px) "JetBrains Mono", Consolas, monospace; color: var(--reze-accent); }
+#reze-dashboard .reze-world-clock small, #reze-dashboard .reze-world-clock span { font-size: 8px; color: var(--reze-muted); }
+#reze-dashboard .reze-city-label { position: absolute; bottom: 5px; left: 6px; padding: 3px 6px; background: #10090dcc; color: var(--reze-text); font-size: 9px; }
+#reze-dashboard .reze-resources .reze-data-lines div { font-family: "JetBrains Mono", Consolas, monospace; }
+#reze-dashboard .reze-data-lines span { color: var(--reze-muted); }
+#reze-dashboard .reze-enter-title { color: var(--reze-accent); }
+#reze-dashboard .reze-enter-sub, #reze-dashboard .reze-enter-hint { color: var(--reze-muted); }
+#reze-dashboard .reze-dialog {
+    box-sizing: border-box; position: fixed; inset: 0; margin: auto;
+    width: min(510px, calc(100vw - 24px)); max-height: min(78vh, 740px);
+    color: var(--reze-text); background: #120d13; border: 1px solid var(--reze-accent);
+    padding: 0; border-radius: 3px; box-shadow: 0 18px 70px #0009;
+    font: 400 13px/1.4 "Inter", "Segoe UI", sans-serif;
+}
+#reze-dashboard .reze-dialog::backdrop { background: #060407b8; backdrop-filter: blur(4px); }
+#reze-dashboard .reze-dialog-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 12px 16px; border-bottom: 1px solid var(--reze-line);
+    font: 700 18px "Space Grotesk", "Segoe UI", sans-serif;
+}
+#reze-dashboard .reze-dialog-body { padding: 14px 16px; overflow-y: auto; max-height: 65vh; }
+#reze-dashboard .reze-dialog button, #reze-dashboard .reze-dialog input,
+#reze-dashboard .reze-dialog select, #reze-dashboard .reze-dialog textarea {
+    font: inherit; color: var(--reze-text); background: #20131b; border: 1px solid var(--reze-line);
+    border-radius: 2px; padding: 7px 9px; min-width: 0;
+}
+#reze-dashboard .reze-dialog button { cursor: pointer; }
+#reze-dashboard .reze-dialog button:disabled { opacity: .45; cursor: default; }
+#reze-dashboard .reze-dialog button.active, #reze-dashboard .reze-command-list button:hover { border-color: var(--reze-accent); background: #34131f; }
+#reze-dashboard .reze-form, #reze-dashboard .reze-stack { display: flex; flex-direction: column; gap: 10px; }
+#reze-dashboard .reze-form label, #reze-dashboard .reze-stack > label { display: flex; flex-direction: column; gap: 4px; color: var(--reze-muted); }
+#reze-dashboard .reze-form .reze-check, #reze-dashboard .reze-stack .reze-check { flex-direction: row; align-items: center; }
+#reze-dashboard .reze-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+#reze-dashboard .reze-tabs button { font-size: 11px; padding: 5px 7px; }
+#reze-dashboard .reze-list-row { display: flex; align-items: center; gap: 5px; padding: 5px 0; border-bottom: 1px solid var(--reze-line); }
+#reze-dashboard .reze-list-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#reze-dashboard .reze-list-row small { color: var(--reze-muted); }
+#reze-dashboard .reze-search { width: 100%; box-sizing: border-box; }
+#reze-dashboard .reze-command-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+#reze-dashboard .reze-command-list button { text-align: left; }
+#reze-dashboard .reze-notice {
+    position: absolute; z-index: 5; right: 12px; bottom: 12px; padding: 7px 12px;
+    background: #21121a; border: 1px solid var(--reze-line); color: var(--reze-text);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+#reze-dashboard .reze-notice.visible { opacity: 1; }
+#reze-dashboard :focus-visible { outline: 2px solid var(--reze-accent); outline-offset: 1px; }
+#reze-dashboard.reze-ui-font .reze-terminal { font-family: "Inter", "Segoe UI", sans-serif; }
+#reze-dashboard.reze-no-glow * { text-shadow: none !important; filter: none !important; box-shadow: none !important; }
+#reze-dashboard.reze-no-motion *, #reze-dashboard.reze-no-motion *::before,
+#reze-dashboard.reze-no-motion *::after { animation: none !important; transition: none !important; }
+@media (max-width: 1000px) {
+    #reze-dashboard .reze-layout {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: none; grid-auto-rows: minmax(170px, auto);
+        grid-template-areas: "hero audio" "hero activity" "eyes eyes" "calendar log" "links enter" "world resources" "city city";
+        overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+    }
+    #reze-dashboard .reze-city { display: block; }
+    #reze-dashboard .reze-terminal { font-size: 10px; }
+    #reze-dashboard .reze-panel-head { height: 24px; }
+    #reze-dashboard .reze-log-body, #reze-dashboard .reze-eye-art,
+    #reze-dashboard .reze-city-art, #reze-dashboard .reze-discord-mark,
+    #reze-dashboard .reze-resources .reze-data-lines { height: calc(100% - 24px); }
+    #reze-dashboard .reze-link-grid { height: calc(100% - 40px); }
+    #reze-dashboard .reze-hero { min-height: 340px; }
+}
+@media (max-width: 600px) {
+    #reze-dashboard .reze-layout {
+        grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(160px, auto);
+        grid-template-areas: "hero" "audio" "activity" "calendar" "eyes" "log" "enter" "links" "world" "city" "resources";
+    }
+    #reze-dashboard .reze-hero { min-height: 330px; }
+    #reze-dashboard .reze-top-status span, #reze-dashboard .reze-footer-date,
+    #reze-dashboard .reze-footer small { display: none; }
+    #reze-dashboard .reze-footer { flex-wrap: wrap; height: auto; min-height: 25px; }
+    #reze-dashboard .reze-command-trigger { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #reze-dashboard *, #reze-dashboard *::before, #reze-dashboard *::after {
+        animation: none !important; transition: none !important;
+    }
+}
+
+#reze-dashboard .reze-thumb { flex: 0 0 44px !important; height: 44px; background-size: cover; background-position: center; border: 1px solid var(--reze-line); }
+#reze-dashboard .reze-daily {
+    border: 0; text-align: left; cursor: pointer; color: var(--reze-text);
+    font: 500 9px "Inter", "Segoe UI", sans-serif;
+    padding: 5px 6px 5px 39px; min-height: 32px;
+}
+#reze-dashboard .reze-daily::before {
+    content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: 27px;
+    background: var(--daily-art) center / cover; border: 1px solid var(--reze-line);
+}
+#reze-dashboard .reze-calendar-grid .is-important { box-shadow: inset 0 2px #ffc0cb, inset 0 -2px var(--reze-accent); }
+#reze-dashboard .reze-links .reze-link-grid { height: calc(100% - clamp(17px, 3vh, 29px)); }
+#reze-dashboard .reze-link-grid span { font-size: clamp(9px, .7vw, 12px); }
+#reze-dashboard .reze-link-grid small { font-size: clamp(8px, .58vw, 10px); }
+#reze-dashboard .reze-audio { display: flex; flex-direction: column; }
+#reze-dashboard .reze-player { flex: 1; min-height: 0; }
+#reze-dashboard .reze-spectrum { height: clamp(25px, 4vh, 52px); }
+#reze-dashboard .reze-add-audio {
+    align-self: flex-start; margin: 4px 9px; padding: 4px 8px; cursor: pointer;
+    color: var(--reze-muted); background: #1b1018; border: 1px solid var(--reze-line);
+    font: 500 10px "Inter", "Segoe UI", sans-serif;
+}
+@media (min-width: 1001px) {
+    #reze-dashboard.reze-focus-layout .reze-layout {
+        grid-template-areas:
+            "hero hero hero hero audio audio audio activity activity calendar calendar calendar"
+            "hero hero hero hero eyes eyes eyes eyes enter enter enter enter"
+            "links links links links log log log log enter enter enter enter"
+            "world world world world city city city city resources resources resources resources";
+    }
+}

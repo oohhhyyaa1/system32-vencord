@@ -119,16 +119,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #app-mount *,
-    #app-mount *::before,
-    #app-mount *::after {
-        animation-duration: .01ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: .01ms !important;
-    }
-
-    #system32-motion-canvas,
     #app-mount::after {
         display: none !important;
     }

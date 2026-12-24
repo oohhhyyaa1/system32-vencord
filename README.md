@@ -1,63 +1,40 @@
-# System32 Ultimate
+# REZE: Ultimate Interface
 
-A REZE-inspired cyberpunk anime launch dashboard and animated interface for Vencord.
+A cinematic, crimson anime dashboard for Vencord. System32 opens inside Discord and keeps the original REZE identity, with a responsive grid, local artwork and Three.js motion.
 
 ## Features
 
-- Full-screen REZE dashboard opens automatically when Discord starts.
-- Click **ENTER DISCORD** in the lower-right panel to reveal Discord's normal view.
-- Double-tap **Space** to toggle between the dashboard and Discord. The shortcut is ignored while typing in text fields.
-- Live local clock, date, calendar, status panels, and animated audio-style visualizer.
-- Cyberpunk red interface styling with subtle motion, scanlines, and pointer-reactive particles.
-- Reduced-motion support and hidden-tab animation pause.
-- Native Canvas and CSS animation, with no extra runtime npm dependencies.
-- Dashboard and event listeners are cleaned up when the plugin is disabled.
+- Character gallery, daily feature, favorites, slideshow and local artwork uploads.
+- Cinematic Mainframe, eye feed and rotating city artwork.
+- Local music library with playlists, playback controls, cover artwork and a Web Audio analyser.
+- Calendar events, world clocks, resource information and editable shortcuts.
+- Ctrl+K command palette and persistent appearance and behavior settings.
+- Double-tap Space to toggle the dashboard outside text fields.
+- Reduced-motion support and a static fallback when WebGL is unavailable.
 
-## Install on Windows
+Music must be supplied locally. CPU threads and JavaScript heap are shown when the renderer exposes them. Hardware utilization is not simulated.
 
-1. Download this repository as a ZIP and extract it, or clone it.
-2. Double-click **install.bat**.
-3. Follow the prompts. The script checks Git, Node.js, and pnpm, clones Vencord if needed, copies System32 into `src/userplugins/system32`, installs dependencies, builds Vencord, and optionally launches the injector.
-4. Restart Discord.
-5. Open **User Settings → Vencord → Plugins** and enable **System32**.
+## Windows installation
 
-See [Local installation](docs/LOCAL-INSTALL.md) for details and troubleshooting.
+1. Clone or extract this repository.
+2. Run **install.bat** and select a Vencord source checkout.
+3. The installer copies the plugin, installs Three.js, builds Vencord and optionally opens the injector.
+4. Restart Discord and enable **System32** under Vencord plugins.
 
-## Manual installation
+See [Local installation](docs/LOCAL-INSTALL.md) for manual steps and [Artwork and build notes](vencord-plugin/ART-AND-BUILD.md) for image sources and licensing considerations.
 
-Follow the [official Vencord custom plugin guide](https://docs.vencord.dev/installing/custom-plugins/). Copy only the contents of `vencord-plugin/system32` into Vencord's `src/userplugins/system32` directory, then run `pnpm install --frozen-lockfile`, `pnpm build`, and optionally `pnpm inject`.
+## Project layout
 
-## Repository layout
+- `vencord-plugin/system32/` contains the Vencord runtime plugin and styles.
+- `vencord-plugin/art/web/` contains local source artwork.
+- `vencord-plugin/generate-art.ps1` generates optimized, embedded artwork CSS.
+- `vencord-plugin/test-preview.cjs` runs a headless preview and interaction smoke test.
+- `src/` contains the separate, older motion-engine foundation.
 
-```
-vencord-plugin/
-  system32/
-    index.ts
-    dashboard.ts
-    dashboard.css
-    motion.ts
-    style.css
-install.bat
-docs/
-  ARCHITECTURE.md
-  LOCAL-INSTALL.md
-src/
-  motion/       # standalone motion-engine research/foundation
-  plugin/       # framework-neutral lifecycle adapter
-```
+Preferences are stored locally in Discord's renderer. Uploaded images and audio use IndexedDB. Music can continue when the dashboard is closed.
 
-The actual Vencord runtime plugin is in `vencord-plugin/system32`. The older `src/` engine foundation is kept separate and is not imported by the Vencord userplugin.
+## Credits and compatibility
 
-## Compatibility
+The base theme draws inspiration from [System24](https://github.com/refact0r/system24). The host is [Vencord](https://vencord.dev/). This is an unofficial custom build.
 
-Vencord's internal APIs and Discord's generated CSS class names can change. Rebuild against the current Vencord source if an update breaks the plugin. This is a private custom build, not an official Vencord release.
-
-## Credits
-
-- Base theme inspiration: [System24](https://github.com/refact0r/system24)
-- Plugin host: [Vencord](https://vencord.dev/)
-- Original System32 theme customization: Rayyan
-
-## License
-
-No license has been specified. Ask the author before reusing or redistributing this customization.
+Individual web artwork redistribution rights have not been verified. Replace images with licensed artwork before distributing builds. Font licenses are included in `vencord-plugin/licenses`.

@@ -1,0 +1,159 @@
+/* Responsive dashboard */
+#reze-dashboard {
+    --r: #ff3957;
+    --line: rgba(255, 57, 87, .48);
+    box-sizing: border-box;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    isolation: isolate;
+    padding: clamp(5px, .85vh, 12px);
+    gap: clamp(4px, .75vh, 10px);
+    background: radial-gradient(ellipse at 80% 0%, #310b17, transparent 48%), #080609;
+}
+#reze-dashboard .reze-webgl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+#reze-dashboard .reze-topline, #reze-dashboard .reze-layout, #reze-dashboard .reze-footer { position: relative; z-index: 1; }
+#reze-dashboard .reze-topline, #reze-dashboard .reze-footer {
+    flex: 0 0 auto; min-height: 0; height: clamp(28px, 5vh, 54px);
+    padding: 3px clamp(7px, 1vw, 16px); margin: 0;
+}
+#reze-dashboard .reze-footer { height: clamp(24px, 4.2vh, 42px); }
+#reze-dashboard .reze-brand-mark { width: clamp(17px, 3vh, 30px); height: clamp(17px, 3vh, 30px); font-size: clamp(12px, 2vh, 20px); }
+#reze-dashboard .reze-brand b { font-size: clamp(12px, 2vh, 19px); }
+#reze-dashboard .reze-layout {
+    flex: 1 1 0; min-height: 0; display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 28fr) minmax(0, 26fr) minmax(0, 24fr) minmax(0, 22fr);
+    grid-template-areas:
+      "hero hero hero audio audio audio audio activity activity calendar calendar calendar"
+      "hero hero hero eyes eyes eyes eyes eyes enter enter enter enter"
+      "links links links log log log log log enter enter enter enter"
+      "world world world city city city city city resources resources resources resources";
+    gap: clamp(4px, .75vh, 10px);
+}
+#reze-dashboard .reze-panel { grid-column: auto; grid-row: auto; min-width: 0; min-height: 0; overflow: hidden; }
+#reze-dashboard .reze-hero { grid-area: hero; display: flex; flex-direction: column; }
+#reze-dashboard .reze-audio { grid-area: audio; }
+#reze-dashboard .reze-activity { grid-area: activity; }
+#reze-dashboard .reze-calendar { grid-area: calendar; }
+#reze-dashboard .reze-log { grid-area: log; }
+#reze-dashboard .reze-links { grid-area: links; }
+#reze-dashboard .reze-world { grid-area: world; }
+#reze-dashboard .reze-enter { grid-area: enter; }
+#reze-dashboard .reze-city { grid-area: city; }
+#reze-dashboard .reze-resources { grid-area: resources; }
+#reze-dashboard .reze-eyes { grid-area: eyes; }
+#reze-dashboard .reze-eye-art { height: calc(100% - clamp(17px, 3vh, 29px)); position: relative; overflow: hidden; }
+#reze-dashboard .reze-eyes .reze-panel-head button {
+    color: #ff7187; border: 1px solid rgba(255,57,87,.4); background: #200a13;
+    font: inherit; padding: 1px 5px; cursor: pointer;
+}
+#reze-dashboard .reze-panel-head {
+    min-height: 0; height: clamp(17px, 3vh, 29px);
+    padding: 2px clamp(4px, .7vw, 10px);
+    font-size: clamp(6px, .85vh, 9px); flex: 0 0 auto;
+    background: rgba(12, 5, 9, .82);
+}
+#reze-dashboard .reze-hero-art {
+    flex: 1; min-height: 0; position: relative; padding: 0;
+    background-size: cover; background-position: center 32%;
+}
+#reze-dashboard .reze-discord-mark {
+    height: calc(100% - clamp(17px, 3vh, 29px)); display: grid; place-items: center;
+    background: radial-gradient(ellipse, rgba(255, 45, 78, .18), transparent 65%), #0c080b;
+}
+#reze-dashboard .reze-discord-mark svg {
+    width: min(56%, 10vh); color: #ff3957; filter: drop-shadow(0 0 12px #a51b35);
+}
+#reze-dashboard .reze-audio-body { padding: clamp(4px, .9vh, 12px); gap: 8px; }
+#reze-dashboard .reze-album { flex-basis: clamp(28px, 7vh, 70px); height: clamp(28px, 7vh, 70px); font-size: clamp(8px, 1.6vh, 18px); }
+#reze-dashboard .reze-wave { height: clamp(12px, 2.6vh, 28px); margin-top: 3px; }
+#reze-dashboard .reze-audio-foot { padding: 0 8px 3px; gap: 8px; }
+#reze-dashboard .reze-calendar-title { padding: 3px 7px; }
+#reze-dashboard .reze-calendar-grid { gap: 0; padding: 0 5px; }
+#reze-dashboard .reze-day, #reze-dashboard .reze-day-label { padding: clamp(0px, .23vh, 3px) 0; }
+#reze-dashboard .reze-calendar-date { padding: 2px 7px; }
+#reze-dashboard .reze-calendar-date b { font-size: clamp(11px, 1.9vh, 20px); }
+#reze-dashboard .reze-log-body {
+    height: calc(100% - clamp(17px, 3vh, 29px)); min-height: 0; overflow: hidden;
+    grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr);
+    gap: clamp(4px, .7vw, 12px); padding: clamp(4px, .8vh, 11px);
+}
+#reze-dashboard .reze-log-art {
+    min-height: 0; position: relative; justify-content: flex-end;
+    background-size: cover; background-position: center;
+}
+#reze-dashboard .reze-log-eye { display: none; }
+#reze-dashboard .reze-terminal {
+    min-width: 0; max-height: 100%; overflow: hidden; overflow-wrap: anywhere;
+    font-size: clamp(6px, min(.8vw, 1.15vh), 13px); line-height: 1.35;
+}
+#reze-dashboard .reze-terminal p { margin: 1px 0; }
+#reze-dashboard .reze-terminal .indent { padding-left: 3px; }
+#reze-dashboard .reze-link-grid { height: calc(100% - clamp(17px, 3vh, 29px)); }
+#reze-dashboard .reze-link-grid div { padding: clamp(3px, .7vh, 9px); min-height: 0; }
+#reze-dashboard .reze-enter {
+    justify-content: flex-end; padding: clamp(8px, 1.1vw, 20px);
+    background-size: cover; background-position: center;
+}
+#reze-dashboard .reze-enter-title { padding: 0; font-size: clamp(15px, min(2.2vw, 4vh), 42px); letter-spacing: .04em; text-shadow: 0 2px 8px #000; }
+#reze-dashboard .reze-enter-sub { padding: 4px 0 0; }
+#reze-dashboard .reze-enter-hint { margin: 8px 0 0; padding-top: 5px; width: 100%; }
+#reze-dashboard .reze-world-clock { padding: clamp(4px, .8vh, 11px) 10px 2px; }
+#reze-dashboard .reze-world-clock b { font-size: clamp(12px, 2.3vh, 25px); margin: 1px 0; }
+#reze-dashboard .reze-world-map { height: clamp(8px, 3vh, 38px); }
+#reze-dashboard .reze-city-art { height: calc(100% - clamp(17px, 3vh, 29px)); background-size: cover; background-position: center 58%; }
+#reze-dashboard .reze-resources .reze-data-lines { height: calc(100% - clamp(17px, 3vh, 29px)); display: flex; flex-direction: column; justify-content: space-evenly; padding: 2px 10px; }
+#reze-dashboard .reze-resources .reze-data-lines div { margin: 0; font-size: clamp(7px, .95vh, 11px); }
+#reze-dashboard .reze-footer span { min-width: 0; white-space: nowrap; }
+@keyframes rezeScan { 0%, 100% { transform: translateY(-6%); opacity: .25; } 50% { transform: translateY(6%); opacity: .6; } }
+#reze-dashboard .reze-log-art::after, #reze-dashboard .reze-city-art::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255, 57, 87, .12) 4px);
+}
+#reze-dashboard .reze-city-art { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+    #reze-dashboard .reze-log-art::after { animation: rezeScan 7s ease-in-out infinite; }
+    #reze-dashboard .reze-discord-mark svg { animation: rezePulse 4s ease-in-out infinite; }
+}
+@media (max-width: 760px) {
+    #reze-dashboard .reze-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(6, minmax(0, 1fr));
+        grid-template-areas: "hero audio" "activity calendar" "eyes eyes" "log log" "links world" "enter resources";
+    }
+    #reze-dashboard .reze-city { display: none; }
+    #reze-dashboard .reze-footer-date, #reze-dashboard .reze-enter-hint { display: none; }
+}
+@media (max-height: 540px) {
+    #reze-dashboard .reze-footer small, #reze-dashboard .reze-enter-hint, #reze-dashboard .reze-world-map { display: none; }
+    #reze-dashboard .reze-terminal { line-height: 1.05; }
+}
+
+/* Interactive shortcuts and panel details */
+#reze-dashboard .reze-link-grid button,
+#reze-dashboard .reze-link-grid a {
+    appearance: none; font: inherit; color: inherit; text-decoration: none;
+    background: rgba(30, 8, 17, .3); border: 0;
+    border-right: 1px solid rgba(255, 57, 87, .2);
+    border-bottom: 1px solid rgba(255, 57, 87, .2);
+    display: grid; grid-template-columns: 20px minmax(0, 1fr); align-content: center;
+    padding: clamp(3px, .7vh, 9px); min-width: 0; cursor: pointer; text-align: left;
+}
+#reze-dashboard .reze-link-grid button:hover,
+#reze-dashboard .reze-link-grid a:hover { background: rgba(255, 57, 87, .13); }
+#reze-dashboard .reze-link-grid b { grid-row: span 2; color: #ff4965; font-size: 9px; }
+#reze-dashboard .reze-link-grid span { color: #f1d9e0; font-size: 8px; }
+#reze-dashboard .reze-link-grid small { color: #a58490; font-size: 7px; margin-top: 3px; }
+#reze-dashboard .reze-panel { border-color: rgba(255, 57, 87, .42); }
+#reze-dashboard .reze-panel-head { letter-spacing: .13em; color: #ff657d; }
+#reze-dashboard .reze-hero-art::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255, 57, 87, .09) 4px);
+}
+#reze-dashboard .reze-discord-mark svg { max-height: 100%; }
+#reze-dashboard button:focus-visible, #reze-dashboard a:focus-visible { outline: 2px solid #ff7087; outline-offset: -2px; }

@@ -151,6 +151,21 @@ if errorlevel 1 (
 )
 
 echo.
+echo [INFO] Installing System32's Three.js dependency.
+call pnpm add -w three@0.188.0
+if errorlevel 1 (
+    echo [ERROR] Three.js installation failed.
+    pause
+    exit /b 1
+)
+call pnpm add -w -D @types/three@0.188.0
+if errorlevel 1 (
+    echo [ERROR] Three.js type definitions could not be installed.
+    pause
+    exit /b 1
+)
+
+echo.
 echo [INFO] Building Vencord with System32...
 call pnpm build
 if errorlevel 1 (
