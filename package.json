@@ -5,15 +5,17 @@
   "description": "System32 Vencord theme and modular motion engine",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:plugin": "node vencord-plugin/typecheck-vencord.cjs",
+    "test:preview": "node vencord-plugin/test-preview.cjs"
   },
   "dependencies": {
     "animejs": "^3.2.2",
-    "three": "^0.182.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@types/animejs": "^3.1.13",
-    "@types/three": "^0.182.0",
+    "@types/three": "0.188.0",
     "typescript": "^5.9.3"
   }
 }

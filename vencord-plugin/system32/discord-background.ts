@@ -2,6 +2,7 @@ import { media } from "./storage";
 
 const key = "reze.interface.preferences.v1";
 const builtIn = new Set(["portrait", "reze", "log", "eye", "eye-alt", "main", "city", "city-alt", "discord-wallpaper", "crimson-district", "red-eyes", "black-hair"]);
+for (let i = 1; i <= 14; i++) builtIn.add("user-art-" + String(i).padStart(2, "0"));
 let objectUrl = "";
 let revision = 0;
 export function stopDiscordBackground() {

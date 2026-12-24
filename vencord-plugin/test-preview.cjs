@@ -49,7 +49,7 @@ const executablePath = process.env.REZE_BROWSER || (fs.existsSync(chrome) ? chro
             return { viewport: [innerWidth, innerHeight], root: [root.clientWidth, root.clientHeight, root.scrollWidth, root.scrollHeight], panels };
         });
         if (geometry.root[2] > geometry.root[0] + 1 || geometry.root[3] > geometry.root[1] + 1) throw new Error("Dashboard overflows at desktop size.");
-        await page.screenshot({ path: path.join(__dirname, "..", "screenshots", "reze-redesign-preview.png") });
+        if (process.env.REZE_SCREENSHOT) await page.screenshot({ path: process.env.REZE_SCREENSHOT });
         await page.keyboard.down("Control"); await page.keyboard.press("k"); await page.keyboard.up("Control");
         await page.waitForSelector("[data-command-search]");
         await page.type("[data-command-search]", "calendar events");
@@ -73,7 +73,34 @@ const executablePath = process.env.REZE_BROWSER || (fs.existsSync(chrome) ? chro
         await page.click(".reze-dialog-head button");
         await page.click('[data-action="gallery"]');
         await page.waitForSelector(".reze-thumb");
+        const webp = await page.$eval(".reze-thumb", el => getComputedStyle(el).backgroundImage.includes("data:image/webp;base64,"));
+        if (!webp) throw new Error("Built-in gallery thumbnail is not WebP.");
         await page.click('[data-action="favorite"]');
+        await page.select('[data-gallery-filter]', "favorites");
+        if (await page.$$eval('[data-gallery-list] [data-action="favorite"]', els => els.length) !== 1) throw new Error("Favorite filter failed.");
+        await page.type('[data-gallery-search]', "no-such-artwork");
+        await page.waitForFunction(() => document.querySelector('[data-gallery-list]')?.textContent.includes("No matching"));
+        await page.focus('[data-gallery-search]');
+        await page.keyboard.down("Control"); await page.keyboard.press("a"); await page.keyboard.up("Control");
+        await page.keyboard.press("Backspace");
+        await page.select('[data-gallery-filter]', "all");
+        const scrollStyle = await page.evaluate(() => {
+            const root = document.querySelector("#reze-dashboard");
+            const scrollers = [...root.querySelectorAll("*")].filter(el => {
+                const s = getComputedStyle(el);
+                return /(auto|scroll)/.test(s.overflowY + " " + s.overflowX);
+            });
+            return scrollers.filter(el => getComputedStyle(el).scrollbarWidth !== "none").map(el => el.className);
+        });
+        if (scrollStyle.length) throw new Error("Visible REZE scrollbars: " + scrollStyle.join(", "));
+        const body = await page.$(".reze-dialog-body");
+        const box = await body.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.wheel({ deltaY: 450 });
+        await page.waitForFunction(() => document.querySelector(".reze-dialog-body").scrollTop > 0);
+        await page.$eval(".reze-dialog-body", el => { el.tabIndex = 0; el.focus(); el.scrollTop = 0; });
+        await page.keyboard.press("PageDown");
+        await page.waitForFunction(() => document.querySelector(".reze-dialog-body").scrollTop > 0);
         console.log("Event persistence and gallery controls OK.");
         console.log("Palette and calendar form OK. Page errors:", errors);
         await page.click(".reze-dialog-head button");
@@ -98,6 +125,8 @@ const executablePath = process.env.REZE_BROWSER || (fs.existsSync(chrome) ? chro
         await artInput.uploadFile(path.join(__dirname, "art", "web", "jx566m.jpg"));
         await page.waitForSelector('[data-action="delete-art"]');
         await page.click('[data-action="delete-art"]');
+        await page.click('[data-action="confirm-delete-art"]');
+        await page.waitForSelector('[data-gallery-list]');
         await page.waitForFunction(() => !document.querySelector('[data-action="delete-art"]'));
         await page.click(".reze-dialog-head button");
         const audioFixture = process.env.REZE_TEST_AUDIO || "C:\\Windows\\Media\\Alarm01.wav";
@@ -152,6 +181,22 @@ const executablePath = process.env.REZE_BROWSER || (fs.existsSync(chrome) ? chro
             console.log(width + "x" + height, JSON.stringify(result));
             if (result.scrollWidth > result.width + 1 || result.overlaps.length || result.clippedControls.length || result.panels !== 11) throw new Error("Invalid layout at " + width + "x" + height);
         }
+        await page.click('[data-action="gallery"]');
+        const mobileBody = await page.waitForSelector(".reze-dialog-body");
+        const mobileBox = await mobileBody.boundingBox();
+        const cdp = await page.createCDPSession();
+        await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+        const x = Math.round(mobileBox.x + mobileBox.width / 2);
+        const y = Math.round(mobileBox.y + mobileBox.height * .75);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 5; i++)
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - i * 24 }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await page.waitForFunction(() => document.querySelector(".reze-dialog-body").scrollTop > 0);
+        await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+        await cdp.detach();
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(".reze-dialog", { hidden: true });
         await page.keyboard.press("Escape");
         await page.waitForSelector("#reze-dashboard", { hidden: true });
         await page.keyboard.press("Space"); await page.keyboard.press("Space");

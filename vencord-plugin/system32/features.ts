@@ -2,9 +2,10 @@ import { startMotion, stopMotion } from "./motion";
 import { SettingsRouter } from "@webpack/common";
 import { applyLayout, LayoutItem, presetItems, presets, SavedLayout, validateItems, widgets } from "./layout";
 import { addNotice, checkReminders, personal, rememberCommand, savePersonal } from "./personal";
-import { media, readPreferences, validateMedia } from "./storage";
+import { imageThumbnail, media, readPreferences, validateMedia } from "./storage";
 import { updateDiscordBackground } from "./discord-background";
 import { fuzzyScore } from "./search";
+import { galleryItems } from "./gallery";
 
 type Art = { id: string; name: string; title: string; url: string; uploaded?: boolean };
 type EventItem = { id: string; date: string; time: string; title: string; description: string; important: boolean };
@@ -14,10 +15,10 @@ type Playlist = { id: string; name: string; tracks: string[] };
 type Preferences = {
     accent: string; intensity: number; transparency: number; border: number; glow: boolean;
     font: string; animations: boolean; boot: boolean; slideshow: boolean; interval: number;
-    favorite: string[]; artwork: string; daily: string; dailyDay: string; layout: string; position: string; fit: string; uploads: Art[];
-    city: number; cityRotate: boolean; cityArt: string; cityAlt: string; destination: string; discordUrl: string; mainTitle: string; subtitle: string; mainArt: string;
+    favorite: string[]; recentArt: string[]; artwork: string; daily: string; dailyDay: string; layout: string; position: string; fit: string; uploads: Art[];
+    city: number; cityRotate: boolean; cityArt: string; cityAlt: string; cityExtras: string[]; destination: string; discordUrl: string; mainTitle: string; subtitle: string; mainArt: string;
     zones: string[]; shortcuts: Shortcut[]; events: EventItem[]; tracks: Track[]; playlists: Playlist[];
-    playlist: string; volume: number; muted: boolean; shuffle: boolean; repeat: boolean;
+    playlist: string; volume: number; muted: boolean; shuffle: boolean; repeat: boolean; repeatMode: string;
     layoutItems: LayoutItem[]; savedLayouts: SavedLayout[]; motion: string; density: string; fontSize: number; scanlines: number;
     discordBackground: string; discordDim: number; discordPosition: string;
     dashboardBackground: string; dashboardDim: number;
@@ -26,6 +27,20 @@ type Preferences = {
 };
 
 const builtIn: Art[] = [
+    { id: "user-art-11", name: "Crimson grove", title: "Red night portrait", url: "var(--art-user-art-11)" },
+    { id: "user-art-12", name: "Amber braid", title: "Anime portrait", url: "var(--art-user-art-12)" },
+    { id: "user-art-13", name: "Horned sketch", title: "Anime illustration", url: "var(--art-user-art-13)" },
+    { id: "user-art-14", name: "Crimson armor", title: "Cyberpunk portrait", url: "var(--art-user-art-14)" },
+    { id: "user-art-01", name: "Crimson braid", title: "Gallery artwork", url: "var(--art-user-art-01)" },
+    { id: "user-art-02", name: "Ember shadows", title: "Gallery artwork", url: "var(--art-user-art-02)" },
+    { id: "user-art-03", name: "Power pop", title: "Gallery artwork", url: "var(--art-user-art-03)" },
+    { id: "user-art-04", name: "Neon sentinel", title: "Gallery artwork", url: "var(--art-user-art-04)" },
+    { id: "user-art-05", name: "Scarlet petals", title: "Gallery artwork", url: "var(--art-user-art-05)" },
+    { id: "user-art-06", name: "Crimson rings", title: "Gallery artwork", url: "var(--art-user-art-06)" },
+    { id: "user-art-07", name: "Power portrait", title: "Gallery artwork", url: "var(--art-user-art-07)" },
+    { id: "user-art-08", name: "Night blossoms", title: "Gallery artwork", url: "var(--art-user-art-08)" },
+    { id: "user-art-09", name: "Amber gaze", title: "Gallery artwork", url: "var(--art-user-art-09)" },
+    { id: "user-art-10", name: "Neon district", title: "Gallery artwork", url: "var(--art-user-art-10)" },
     { id: "discord-wallpaper", name: "Discord wallpaper", title: "Crimson visor · 4K", url: "var(--art-discord-wallpaper)" },
     { id: "crimson-district", name: "Crimson district", title: "Black hair · red backdrop", url: "var(--art-crimson-district)" },
     { id: "red-eyes", name: "Red eyes", title: "Anime portrait", url: "var(--art-red-eyes)" },
@@ -41,18 +56,18 @@ const builtIn: Art[] = [
 ];
 const defaults: Preferences = {
     accent: "#f04462", intensity: 75, transparency: 90, border: 25, glow: true, font: "mono",
-    animations: true, boot: true, slideshow: true, interval: 30, favorite: [], artwork: "portrait",
+    animations: true, boot: true, slideshow: true, interval: 30, favorite: [], recentArt: [], artwork: "portrait",
     daily: "", dailyDay: "", layout: "cinematic", position: "center", fit: "cover", uploads: [], city: 0, cityRotate: true,
-    cityArt: "city", cityAlt: "city-alt", destination: "", discordUrl: "", mainTitle: "ENTER DISCORD", subtitle: "RETURN TO YOUR MESSAGES AND SERVERS",
+    cityArt: "city", cityAlt: "city-alt", cityExtras: [], destination: "", discordUrl: "", mainTitle: "ENTER DISCORD", subtitle: "RETURN TO YOUR MESSAGES AND SERVERS",
     mainArt: "main", zones: ["Asia/Tokyo", "America/New_York"],
     shortcuts: [{ id: "docs", name: "Vencord docs", url: "https://docs.vencord.dev/" }, { id: "github", name: "GitHub", url: "https://github.com/oohhhyyaa1/system32-vencord" }],
-    events: [], tracks: [], playlists: [], playlist: "", volume: .7, muted: false, shuffle: false, repeat: false,
+    events: [], tracks: [], playlists: [], playlist: "", volume: .7, muted: false, shuffle: false, repeat: false, repeatMode: "",
     layoutItems: presetItems("cinematic"), savedLayouts: [], motion: "full", density: "comfortable", fontSize: 13, scanlines: 25,
     discordBackground: "", discordDim: 65, discordPosition: "center", dashboardBackground: "", dashboardDim: 55, hour12: false,
     eyeArt: "eye", eyeAlt: "eye-alt", eventReminders: true
 };
 const key = "reze.interface.preferences.v1";
-const cloneDefaults = (): Preferences => JSON.parse(JSON.stringify(defaults));
+const cloneDefaults = (): Preferences => ({ ...JSON.parse(JSON.stringify(defaults)), repeatMode: "off" });
 function load(): Preferences {
     const p = readPreferences(key, defaults);
     p.layoutItems = validateItems(p.layoutItems);
@@ -65,6 +80,8 @@ function load(): Preferences {
     p.border = Math.max(5, Math.min(80, p.border));
     p.interval = Math.max(10, Math.min(300, p.interval));
     p.favorite = strings(p.favorite);
+    p.recentArt = strings(p.recentArt).slice(0, 30);
+    p.cityExtras = strings(p.cityExtras).slice(0, 20);
     p.zones = strings(p.zones).filter(z => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } }).slice(0, 8);
     p.uploads = p.uploads.filter(a => a && validId(a.id) && typeof a.name === "string").map(a => ({ ...a, title: typeof a.title === "string" ? a.title : "Local artwork", url: "", uploaded: true }));
     p.events = p.events.filter(e => e && validId(e.id) && typeof e.title === "string" && typeof e.description === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && /^\d{2}:\d{2}$/.test(e.time) && Number.isFinite(new Date(e.date + "T" + e.time).getTime()));
@@ -72,6 +89,7 @@ function load(): Preferences {
     p.playlists = p.playlists.filter(t => t && validId(t.id) && typeof t.name === "string" && Array.isArray(t.tracks)).map(t => ({ ...t, tracks: strings(t.tracks) }));
     p.shortcuts = p.shortcuts.filter(s => s && validId(s.id) && typeof s.name === "string" && typeof s.url === "string" && safeUrl(s.url));
     p.volume = Math.max(0, Math.min(1, p.volume));
+    if (!["off", "track", "playlist"].includes(p.repeatMode)) p.repeatMode = p.repeat ? "track" : "off";
     if (!presets.includes(p.layout as typeof presets[number])) p.layout = "cinematic";
     return p;
 }
@@ -87,8 +105,10 @@ let source: MediaElementAudioSourceNode | undefined;
 let audioUrl = "";
 let coverUrl = "";
 let currentTrack = "";
+const playedTracks = new Set<string>();
 let audioFrame = 0;
 let urls = new Map<string, string>();
+const thumbnails = new Map<string, string>();
 let lastSlide = Date.now();
 let lastCity = Date.now();
 let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -107,7 +127,7 @@ const dateKey = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).pa
 const save = () => { try { localStorage.setItem(key, JSON.stringify(prefs)); } catch { notify("Preferences could not be saved."); } };
 const q = <T extends HTMLElement = HTMLElement>(selector: string) => root?.querySelector<T>(selector) || null;
 const allArt = () => builtIn.concat(prefs.uploads.map(a => ({ ...a, url: urls.has(a.id) ? 'url("' + urls.get(a.id) + '")' : "" })));
-const artFor = (id: string) => allArt().find(a => a.id === id) || builtIn[0];
+const artFor = (id: string) => allArt().find(a => a.id === id) || builtIn.find(a => a.id === "portrait")!;
 function safeUrl(value: string) {
     try { const u = new URL(value); return ["https:", "http:"].includes(u.protocol) ? u.href : ""; } catch { return ""; }
 }
@@ -228,7 +248,9 @@ function changeArt(id: string) {
     if (!allArt().some(a => a.id === id && a.url)) return;
     const hero = q(".reze-hero-art");
     const previous = hero?.style.backgroundImage;
-    prefs.artwork = id; lastSlide = Date.now(); save(); applyAppearance();
+    prefs.artwork = id;
+    prefs.recentArt = [id, ...prefs.recentArt.filter(x => x !== id)].slice(0, 30);
+    lastSlide = Date.now(); save(); applyAppearance();
     if (hero && previous && prefs.animations && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const fade = document.createElement("div");
         fade.className = "reze-art-fade";
@@ -288,7 +310,7 @@ function renderShortcuts() {
     if (!grid) return;
     grid.innerHTML = '<button data-action="enter"><b>01</b><span>Discord</span><small>Open chat</small></button>' +
         '<button data-action="settings"><b>02</b><span>Settings</span><small>REZE controls</small></button>' +
-        prefs.shortcuts.slice(0, 2).map((s, i) => '<button data-action="shortcut" data-id="' + esc(s.id) + '"><b>0' + (i + 3) + '</b><span>' + esc(s.name) + '</span><small>External ↗</small></button>').join("");
+        prefs.shortcuts.map((s, i) => '<button data-action="shortcut" data-id="' + esc(s.id) + '"><b>' + String(i + 3).padStart(2, "0") + '</b><span>' + esc(s.name) + '</span><small>External ↗</small></button>').join("");
 }
 function shortcutsModal() {
     modal("Quick access", '<div class="reze-stack">' + prefs.shortcuts.map((s, i) =>
@@ -319,34 +341,67 @@ function renderZones(now: Date) {
         } catch { node.textContent = "N/A"; }
     });
 }
-const cities = () => [artFor(prefs.cityArt), artFor(prefs.cityAlt)];
+const cities = () => Array.from(new Set([prefs.cityArt, prefs.cityAlt, ...prefs.cityExtras])).map(artFor);
 function renderCity() {
-    const city = cities()[prefs.city % 2];
+    const list = cities();
+    const city = list[((prefs.city % list.length) + list.length) % list.length];
     const el = q(".reze-city-art");
     if (el) { el.style.backgroundImage = city.url; el.setAttribute("aria-label", city.name); }
     const label = q("[data-city-name]");
     if (label) label.textContent = city.name;
 }
-function galleryModal() {
-    modal("Artwork gallery", '<div class="reze-stack">' + allArt().map(a =>
-        '<div class="reze-list-row"><span class="reze-thumb" style="background-image:' + esc(a.url) + '"></span><span>' + esc(a.name) + ' <small>' + esc(a.title) + '</small></span><button data-action="select-art" data-id="' + a.id + '">Use</button><button data-action="daily" data-id="' + a.id + '">' + (prefs.daily === a.id && prefs.dailyDay === dateKey(new Date()) ? "Featured" : "Feature") + '</button><button data-action="favorite" data-id="' + a.id + '" aria-label="Toggle favorite">' + (prefs.favorite.includes(a.id) ? "★" : "☆") + '</button>' +
+let galleryFilter = "all";
+let galleryQuery = "";
+let gallerySort = "default";
+function renderGallery() {
+    const list = dialog?.querySelector<HTMLElement>("[data-gallery-list]");
+    if (!list) return;
+    const items = galleryItems(allArt(), {
+        query: galleryQuery, filter: galleryFilter, sort: gallerySort,
+        favorites: prefs.favorite, recent: prefs.recentArt, daily: prefs.daily
+    });
+    list.innerHTML = items.map(a =>
+        '<div class="reze-list-row"><span class="reze-thumb" style="background-image:' + esc(thumbnails.has(a.id) ? 'url("' + thumbnails.get(a.id) + '")' : a.uploaded ? a.url : 'var(--art-thumb-' + a.id + ', ' + a.url + ')') + '"></span><span>' + esc(a.name) + ' <small>' + esc(a.title) + '</small></span><button data-action="select-art" data-id="' + a.id + '">Use</button><button data-action="daily" data-id="' + a.id + '">' + (prefs.daily === a.id && prefs.dailyDay === dateKey(new Date()) ? "Featured" : "Feature") + '</button><button data-action="favorite" data-id="' + a.id + '" aria-label="Toggle favorite">' + (prefs.favorite.includes(a.id) ? "★" : "☆") + '</button>' +
         (a.uploaded ? '<button data-action="delete-art" data-id="' + a.id + '">Delete</button>' : "") + '</div>'
-    ).join("") + '<label class="reze-file">Upload artwork<input type="file" data-upload="art" accept="image/png,image/jpeg,image/webp,image/gif"></label></div>');
+    ).join("") || "<p>No matching artwork.</p>";
+}
+function galleryModal() {
+    const d = modal("Artwork gallery", '<div class="reze-stack"><input class="reze-search" data-gallery-search placeholder="Search artwork" aria-label="Search artwork">' +
+        '<div class="reze-gallery-filters"><select data-gallery-filter aria-label="Artwork category">' +
+        [["all", "All artwork"], ["favorites", "Favorites"], ["uploaded", "Uploaded"], ["recent", "Recently used"], ["daily", "Character of the Day"]].map(([id, label]) => '<option value="' + id + '" ' + (galleryFilter === id ? "selected" : "") + '>' + label + '</option>').join("") +
+        '</select><select data-gallery-sort aria-label="Sort artwork"><option value="default">Default order</option><option value="name" ' + (gallerySort === "name" ? "selected" : "") + '>Name</option></select></div>' +
+        '<div data-gallery-list class="reze-stack"></div><label class="reze-file">Upload artwork<input type="file" data-upload="art" accept="image/png,image/jpeg,image/webp,image/gif"></label></div>');
+    const search = d?.querySelector<HTMLInputElement>("[data-gallery-search]");
+    if (search) search.value = galleryQuery;
+    renderGallery();
 }
 async function uploadArt(file: File) {
     const id = uid();
+    const uploadGeneration = generation;
     await media(id, file);
-    urls.set(id, URL.createObjectURL(file));
+    try {
+        const thumb = await imageThumbnail(file);
+        if (thumb) {
+            await media("thumb-" + id, thumb);
+            if (generation === uploadGeneration && root) thumbnails.set(id, URL.createObjectURL(thumb));
+        }
+    } catch { /* Original artwork remains available if preview generation fails. */ }
+    if (generation === uploadGeneration && root) urls.set(id, URL.createObjectURL(file));
     prefs.uploads.push({ id, name: file.name, title: "Local artwork", url: "", uploaded: true });
-    save(); changeArt(id); galleryModal(); log("Artwork added");
+    save();
+    if (generation === uploadGeneration && root) { changeArt(id); galleryModal(); log("Artwork added"); }
 }
 function settingsModal(tab = activeSettingsTab) {
     activeSettingsTab = tab;
-    const tabs = ["Appearance", "Artwork", "Discord wallpaper", "Behavior", "Destinations", "Time zones"];
+    const tabs = ["Appearance", "Artwork", "Audio", "Discord wallpaper", "Behavior", "Destinations", "Time zones"];
     const nav = '<div class="reze-tabs">' + tabs.map(t => '<button data-action="settings-tab" data-id="' + t + '" class="' + (t === tab ? "active" : "") + '">' + t + '</button>').join("") + '</div>';
     let fields = "";
     const check = (name: string, label: string, value: boolean) => '<label class="reze-check"><input type="checkbox" name="' + name + '" ' + (value ? "checked" : "") + '> ' + label + '</label>';
     const range = (name: string, label: string, value: number, min: number, max: number) => '<label>' + label + '<input type="range" name="' + name + '" min="' + min + '" max="' + max + '" value="' + value + '"></label>';
+    if (tab === "Audio") fields = range("volume", "Volume (%)", Math.round(prefs.volume * 100), 0, 100) +
+        check("muted", "Mute audio", prefs.muted) + check("shuffle", "Shuffle tracks", prefs.shuffle) +
+        '<label>Repeat<select name="repeatMode">' + ["off", "track", "playlist"].map(m => '<option ' + (prefs.repeatMode === m ? "selected" : "") + '>' + m + '</option>').join("") + '</select></label>' +
+        '<button type="button" data-action="library">Open music library</button>';
     if (tab === "Appearance") fields = '<label>Accent<input name="accent" type="color" value="' + prefs.accent + '"></label>' +
         range("intensity", "Artwork brightness", prefs.intensity, 25, 100) + range("transparency", "Panel opacity", prefs.transparency, 40, 100) +
         range("border", "Border intensity", prefs.border, 5, 80) + check("glow", "Glow effects", prefs.glow) +
@@ -379,10 +434,11 @@ function settingsModal(tab = activeSettingsTab) {
         '<label>Mainframe artwork<select name="mainArt">' + allArt().map(a => '<option value="' + a.id + '" ' + (a.id === prefs.mainArt ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>' +
         '<label>Discord invite URL<input name="discordUrl" type="url" value="' + esc(prefs.discordUrl) + '"></label>' +
         ["cityArt", "cityAlt"].map(field => '<label>' + (field === "cityArt" ? "City feed image" : "Second city image") + '<select name="' + field + '">' + allArt().map(a => '<option value="' + a.id + '" ' + (a.id === prefs[field as "cityArt" | "cityAlt"] ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>').join("") +
+        '<label>Additional city images<select name="cityExtras" multiple size="4">' + allArt().map(a => '<option value="' + esc(a.id) + '" ' + (prefs.cityExtras.includes(a.id) ? "selected" : "") + '>' + esc(a.name) + '</option>').join("") + '</select></label>' +
         '<button type="button" data-action="shortcuts">Manage shortcuts</button>';
     if (tab === "Time zones") fields = '<label>Additional IANA zones, one per line (up to two)<textarea name="zones">' + esc(prefs.zones.join("\n")) + '</textarea></label>' +
         check("hour12", "Use 12-hour time", prefs.hour12);
-    modal("REZE configuration", nav + '<form data-form="settings" class="reze-form">' + fields + '<button>Save settings</button></form>');
+    modal("REZE configuration", nav + '<form data-form="settings" class="reze-form">' + fields + '<button type="button" data-action="reset-category">Reset this category</button><button>Save settings</button></form>');
 }
 function palette() {
     if (dialog?.querySelector("[data-command-search]")) {
@@ -392,7 +448,7 @@ function palette() {
     type Command = { title: string; id: string; category: string };
     const commands: Command[] = [
         ["Open Discord", "enter"], ["Discord settings", "discord-settings"], ["REZE settings", "settings"],
-        ["Character gallery", "gallery"], ["Next artwork", "next-art"], ["Previous artwork", "prev-art"],
+        ["Character gallery", "gallery"], ["Favorite artwork", "gallery-favorites"], ["Next artwork", "next-art"], ["Previous artwork", "prev-art"],
         ["Toggle slideshow", "toggle-slide"], ["Toggle animations", "toggle-animation"], ["Toggle music mute", "mute"],
         ["Calendar events", "today"], ["Calendar agenda", "agenda"], ["New calendar event", "new-event"],
         ["Manage shortcuts", "shortcuts"], ["Music library", "library"], ["Play or pause", "play"],
@@ -403,6 +459,7 @@ function palette() {
     personal.notes.forEach(n => commands.push({ title: n.title || "Untitled note", id: "note:" + n.id, category: "Notes" }));
     prefs.events.forEach(e => commands.push({ title: e.title + " · " + e.date, id: "event:" + e.id, category: "Events" }));
     prefs.tracks.forEach(t => commands.push({ title: t.name + " · " + t.artist, id: "track:" + t.id, category: "Tracks" }));
+    prefs.playlists.forEach(p => commands.push({ title: p.name, id: "playlist:" + p.id, category: "Playlists" }));
     allArt().forEach(a => commands.push({ title: a.name, id: "art:" + a.id, category: "Artwork" }));
     prefs.shortcuts.forEach(s => commands.push({ title: s.name, id: "link:" + s.id, category: "Shortcuts" }));
     const d = modal("Command palette · Ctrl K", '<input class="reze-search" data-command-search placeholder="Search commands, notes, media…" aria-label="Search dashboard"><div class="reze-command-list" role="listbox" aria-label="Search results"></div>');
@@ -456,7 +513,12 @@ function renderPlayer() {
     const volume = panel.querySelector<HTMLInputElement>("[data-volume]");
     if (volume && document.activeElement !== volume) volume.value = String(prefs.volume);
     panel.querySelector("[data-shuffle]")?.setAttribute("aria-pressed", String(prefs.shuffle));
-    panel.querySelector("[data-repeat]")?.setAttribute("aria-pressed", String(prefs.repeat));
+    const repeat = panel.querySelector<HTMLElement>("[data-repeat]");
+    if (repeat) {
+        repeat.setAttribute("aria-pressed", String(prefs.repeatMode !== "off"));
+        repeat.textContent = "Repeat · " + prefs.repeatMode;
+        repeat.setAttribute("aria-label", "Repeat mode: " + prefs.repeatMode);
+    }
     const expanded = dialog?.querySelector("[data-expanded-track]");
     if (expanded) {
         expanded.textContent = track ? track.name + " · " + track.artist : "No track selected";
@@ -491,8 +553,21 @@ async function playTrack(id?: string) {
     if (!audio) {
         audio = new Audio();
         audio.addEventListener("ended", () => {
-            if (prefs.repeat && audio) { audio.currentTime = 0; void audio.play().catch(() => reportError("Playback could not resume.")); }
-            else void stepTrack(1).catch(() => reportError("Playback could not advance."));
+            if (prefs.repeatMode === "track" && audio) { audio.currentTime = 0; void audio.play().catch(() => reportError("Playback could not resume.")); }
+            else {
+                const list = trackList();
+                if (prefs.shuffle) {
+                    const remaining = list.filter(id => !playedTracks.has(id));
+                    if (remaining.length) {
+                        void playTrack(remaining[Math.floor(Math.random() * remaining.length)]).catch(() => reportError("Playback could not advance."));
+                        return;
+                    }
+                    if (prefs.repeatMode === "off") { renderPlayer(); return; }
+                    playedTracks.clear();
+                }
+                if (prefs.repeatMode === "off" && list.at(-1) === currentTrack && !prefs.shuffle) { renderPlayer(); return; }
+                void stepTrack(1).catch(() => reportError("Playback could not advance."));
+            }
         });
         audio.addEventListener("timeupdate", updatePlayer);
         audio.addEventListener("play", () => { renderPlayer(); visualize(); });
@@ -517,7 +592,10 @@ async function playTrack(id?: string) {
         if (cover) coverUrl = URL.createObjectURL(cover);
     }
     audio.volume = prefs.volume; audio.muted = prefs.muted;
-    try { await context?.resume(); if (request !== playbackRequest || !audio) return; await audio.play(); } catch { if (request === playbackRequest) reportError("This audio file could not be played."); }
+    try {
+        await context?.resume(); if (request !== playbackRequest || !audio) return;
+        await audio.play(); playedTracks.add(target);
+    } catch { if (request === playbackRequest) reportError("This audio file could not be played."); }
     renderPlayer();
 }
 async function stepTrack(direction: number) {
@@ -551,8 +629,9 @@ function libraryModal() {
         '<label>Playlist<select data-playlist><option value="">All tracks</option>' + prefs.playlists.map(p => '<option value="' + p.id + '" ' + (prefs.playlist === p.id ? "selected" : "") + '>' + esc(p.name) + '</option>').join("") + '</select></label>' +
         '<div class="reze-list-row"><button data-action="new-playlist">New playlist</button><button data-action="edit-playlist" ' + (!prefs.playlist ? "disabled" : "") + '>Edit playlist</button></div>' +
         '<label class="reze-check"><input data-toggle="shuffle" type="checkbox" ' + (prefs.shuffle ? "checked" : "") + '> Shuffle</label>' +
-        '<label class="reze-check"><input data-toggle="repeat" type="checkbox" ' + (prefs.repeat ? "checked" : "") + '> Repeat track</label>' +
-        prefs.tracks.map(t => '<div class="reze-list-row"><span>' + esc(t.name) + ' · ' + esc(t.artist) + '</span><button data-action="play-track" data-id="' + t.id + '">Play</button><button data-action="edit-track" data-id="' + t.id + '">Edit</button><button data-action="delete-track" data-id="' + t.id + '">Delete</button></div>').join("") + '</div>');
+        '<label>Repeat<select data-repeat-mode>' + ["off", "track", "playlist"].map(mode => '<option ' + (prefs.repeatMode === mode ? "selected" : "") + '>' + mode + '</option>').join("") + '</select></label>' +
+        '<input data-track-search class="reze-search" placeholder="Search tracks or artists" aria-label="Search tracks"><select data-track-sort aria-label="Sort tracks"><option value="name">Title</option><option value="artist">Artist</option></select>' +
+        '<div data-track-list class="reze-stack">' + (prefs.tracks.map(t => '<div class="reze-list-row" data-track-row data-name="' + esc(t.name) + '" data-artist="' + esc(t.artist) + '"><span>' + esc(t.name) + ' · ' + esc(t.artist) + '</span><button data-action="play-track" data-id="' + t.id + '">Play</button><button data-action="edit-track" data-id="' + t.id + '">Edit</button><button data-action="delete-track" data-id="' + t.id + '">Delete</button></div>').join("") || '<p>No local tracks yet.</p>') + '</div></div>');
     const status = d?.querySelector("[data-storage-estimate]");
     if (navigator.storage?.estimate && status) {
         void navigator.storage.estimate().then(estimate => {
@@ -668,6 +747,7 @@ async function action(name: string, id = "") {
         }
         case "mainframe": {
             const url = safeUrl(prefs.destination);
+            if (prefs.destination && !url) { notify("Invalid Mainframe destination. Update it in Settings."); break; }
             if (url) window.open(url, "_blank", "noopener,noreferrer");
             closeModal(); closeDashboard?.(); break;
         }
@@ -703,14 +783,20 @@ async function action(name: string, id = "") {
         case "clear-notices": personal.notices = []; savePersonal(); renderPersonal(); notificationsModal(); break;
         case "agenda": agendaModal(); break;
         case "gallery": galleryModal(); break;
+        case "gallery-favorites": galleryFilter = "favorites"; galleryQuery = ""; galleryModal(); break;
         case "select-art": changeArt(id); closeModal(); break;
         case "daily-view": changeArt(id); break;
-        case "daily": prefs.daily = id; prefs.dailyDay = dateKey(new Date()); save(); applyAppearance(); galleryModal(); break;
+        case "daily": prefs.daily = id; prefs.dailyDay = dateKey(new Date()); save(); applyAppearance(); renderGallery(); break;
         case "next-art": stepArt(1); break;
         case "prev-art": stepArt(-1); break;
-        case "favorite": prefs.favorite = prefs.favorite.includes(id) ? prefs.favorite.filter(x => x !== id) : prefs.favorite.concat(id); save(); galleryModal(); break;
+        case "favorite": prefs.favorite = prefs.favorite.includes(id) ? prefs.favorite.filter(x => x !== id) : prefs.favorite.concat(id); save(); renderGallery(); break;
         case "delete-art":
+            modal("Delete uploaded artwork?", '<div class="reze-stack"><p>This removes the local image.</p><button data-action="confirm-delete-art" data-id="' + esc(id) + '">Confirm delete</button><button data-action="gallery">Cancel</button></div>');
+            break;
+        case "confirm-delete-art":
             await media(id, null); if (urls.has(id)) URL.revokeObjectURL(urls.get(id)!);
+            if (thumbnails.has(id)) { URL.revokeObjectURL(thumbnails.get(id)!); thumbnails.delete(id); }
+            await media("thumb-" + id, null).catch(() => undefined);
             urls.delete(id); prefs.uploads = prefs.uploads.filter(a => a.id !== id);
             if (prefs.artwork === id) prefs.artwork = "portrait";
             if (prefs.mainArt === id) prefs.mainArt = "main";
@@ -721,6 +807,9 @@ async function action(name: string, id = "") {
             if (prefs.eyeArt === id) prefs.eyeArt = "eye";
             if (prefs.eyeAlt === id) prefs.eyeAlt = "eye-alt";
             prefs.favorite = prefs.favorite.filter(x => x !== id);
+            prefs.recentArt = prefs.recentArt.filter(x => x !== id);
+            prefs.cityExtras = prefs.cityExtras.filter(x => x !== id);
+            if (prefs.daily === id) { prefs.daily = ""; prefs.dailyDay = ""; }
             save(); void updateDiscordBackground(); applyAppearance(); galleryModal(); break;
         case "toggle-slide": prefs.slideshow = !prefs.slideshow; save(); notify("Slideshow " + (prefs.slideshow ? "on" : "off")); break;
         case "toggle-animation": prefs.animations = !prefs.animations; save(); applyAppearance(); notify("Animations " + (prefs.animations ? "on" : "off")); break;
@@ -741,7 +830,8 @@ async function action(name: string, id = "") {
             save(); renderShortcuts(); shortcutsModal(); break;
         }
         case "shortcut": { const url = safeUrl(prefs.shortcuts.find(s => s.id === id)?.url || ""); if (url) window.open(url, "_blank", "noopener,noreferrer"); break; }
-        case "city-next": prefs.city = (prefs.city + 1) % 2; lastCity = Date.now(); save(); renderCity(); break;
+        case "city-next": prefs.city = (prefs.city + 1) % cities().length; lastCity = Date.now(); save(); renderCity(); break;
+        case "city-prev": prefs.city = (prefs.city - 1 + cities().length) % cities().length; lastCity = Date.now(); save(); renderCity(); break;
         case "city-toggle": prefs.cityRotate = !prefs.cityRotate; save(); notify("City rotation " + (prefs.cityRotate ? "on" : "off")); break;
         case "clear-log": logLines = []; renderLog(); break;
         case "log-details": modal("Session log", '<div class="reze-stack">' + logLines.map(l => '<p>' + esc(l.time + " · " + l.text) + '</p>').join("") + '</div>'); break;
@@ -758,16 +848,42 @@ async function action(name: string, id = "") {
         case "next-track": await stepTrack(1); break;
         case "mute": prefs.muted = !prefs.muted; if (audio) audio.muted = prefs.muted; save(); renderPlayer(); break;
         case "shuffle": prefs.shuffle = !prefs.shuffle; save(); renderPlayer(); break;
-        case "repeat": prefs.repeat = !prefs.repeat; save(); renderPlayer(); break;
+        case "repeat":
+            prefs.repeatMode = prefs.repeatMode === "off" ? "track" : prefs.repeatMode === "track" ? "playlist" : "off";
+            prefs.repeat = prefs.repeatMode === "track"; save(); renderPlayer(); break;
         case "delete-track":
-            if (currentTrack === id) { audio?.pause(); currentTrack = ""; }
+            modal("Delete local track?", '<div class="reze-stack"><p>This removes the stored audio and artwork.</p><button data-action="confirm-delete-track" data-id="' + esc(id) + '">Confirm delete</button><button data-action="library">Cancel</button></div>'); break;
+        case "confirm-delete-track":
+            if (currentTrack === id) {
+                playbackRequest++; audio?.pause(); if (audio) { audio.removeAttribute("src"); audio.load(); }
+                if (audioUrl) URL.revokeObjectURL(audioUrl);
+                if (coverUrl) URL.revokeObjectURL(coverUrl);
+                audioUrl = coverUrl = currentTrack = "";
+            }
             await media(id, null); await media("cover-" + id, null); prefs.tracks = prefs.tracks.filter(t => t.id !== id);
             prefs.playlists.forEach(p => p.tracks = p.tracks.filter(t => t !== id)); save(); libraryModal(); renderPlayer(); break;
         case "reset":
             modal("Reset preferences?", '<p>Restore appearance and behavior defaults? Your media, events and shortcuts will be kept.</p><button data-action="confirm-reset">Restore defaults</button>'); break;
+        case "reset-category":
+            modal("Reset " + activeSettingsTab + "?", '<p>Restore defaults for this category?</p><button data-action="confirm-reset-category">Restore defaults</button>'); break;
+        case "confirm-reset-category": {
+            const fields: Record<string, (keyof Preferences)[]> = {
+                Appearance: ["accent", "intensity", "transparency", "border", "glow", "font", "fontSize", "density", "scanlines"],
+                Audio: ["volume", "muted", "shuffle", "repeat", "repeatMode"],
+                Artwork: ["artwork", "position", "fit", "slideshow", "interval", "eyeArt", "eyeAlt"],
+                Behavior: ["animations", "boot", "cityRotate", "motion", "eventReminders"],
+                "Discord wallpaper": ["discordBackground", "discordDim", "discordPosition", "dashboardBackground", "dashboardDim"],
+                Destinations: ["mainTitle", "subtitle", "destination", "mainArt", "discordUrl", "cityArt", "cityAlt", "cityExtras"],
+                "Time zones": ["zones", "hour12"]
+            };
+            const fresh = cloneDefaults();
+            for (const field of fields[activeSettingsTab] || []) Object.assign(prefs, { [field]: fresh[field] });
+            save(); void updateDiscordBackground(); applyAppearance(); renderCity(); settingsModal(activeSettingsTab); break;
+        }
         case "confirm-reset":
-            prefs = { ...cloneDefaults(), uploads: prefs.uploads, events: prefs.events, tracks: prefs.tracks, playlists: prefs.playlists, shortcuts: prefs.shortcuts };
-            save(); applyAppearance(); renderCity(); settingsModal("Appearance"); break;
+            prefs = { ...cloneDefaults(), uploads: prefs.uploads, events: prefs.events, tracks: prefs.tracks, playlists: prefs.playlists, shortcuts: prefs.shortcuts,
+                favorite: prefs.favorite, recentArt: prefs.recentArt, daily: prefs.daily, dailyDay: prefs.dailyDay, savedLayouts: prefs.savedLayouts };
+            save(); void updateDiscordBackground(); applyAppearance(); renderCity(); settingsModal("Appearance"); break;
         case "command":
             rememberCommand(id);
             closeModal();
@@ -778,6 +894,7 @@ async function action(name: string, id = "") {
                 break;
             }
             if (id.startsWith("track:")) { await playTrack(id.slice(6)); break; }
+            if (id.startsWith("playlist:")) { prefs.playlist = id.slice(9); save(); libraryModal(); break; }
             if (id.startsWith("art:")) { changeArt(id.slice(4)); break; }
             if (id.startsWith("link:")) { await action("shortcut", id.slice(5)); break; }
             if (id.startsWith("panel:")) {
@@ -805,6 +922,10 @@ async function onClick(event: Event) {
 async function onChange(event: Event) {
     const el = event.target as HTMLInputElement;
     try {
+        if (el.hasAttribute("data-gallery-filter")) { galleryFilter = el.value; renderGallery(); }
+        if (el.hasAttribute("data-gallery-sort")) { gallerySort = el.value; renderGallery(); }
+        if (el.hasAttribute("data-track-sort")) filterTracks();
+        if (el.hasAttribute("data-repeat-mode")) { prefs.repeatMode = el.value; prefs.repeat = el.value === "track"; save(); renderPlayer(); }
         if (el.hasAttribute("data-layout-mode")) {
             if (el.value.startsWith("saved:")) {
                 selectedLayout = Number(el.value.slice(6));
@@ -850,6 +971,8 @@ async function onChange(event: Event) {
 }
 function onInput(event: Event) {
     const el = event.target as HTMLInputElement;
+    if (el.hasAttribute("data-track-search")) filterTracks();
+    if (el.hasAttribute("data-gallery-search")) { galleryQuery = el.value.trim(); renderGallery(); }
     if (["accent", "intensity", "transparency", "border", "fontSize", "scanlines"].includes(el.name) && root) {
         const form = el.closest("form");
         if (form) {
@@ -893,6 +1016,18 @@ function onInput(event: Event) {
     }
     if (el.hasAttribute("data-volume")) { prefs.volume = Number(el.value); if (audio) audio.volume = prefs.volume; save(); }
     if (el.hasAttribute("data-seek") && audio?.duration) audio.currentTime = Number(el.value) / 100 * audio.duration;
+}
+function filterTracks() {
+    const query = dialog?.querySelector<HTMLInputElement>("[data-track-search]")?.value.toLowerCase().trim() || "";
+    const sort = dialog?.querySelector<HTMLSelectElement>("[data-track-sort]")?.value === "artist" ? "artist" : "name";
+    const list = dialog?.querySelector<HTMLElement>("[data-track-list]");
+    if (!list) return;
+    const rows = Array.from(list.querySelectorAll<HTMLElement>("[data-track-row]"));
+    rows.sort((a, b) => (a.dataset[sort] || "").localeCompare(b.dataset[sort] || ""));
+    for (const row of rows) {
+        row.hidden = !(row.dataset.name + " " + row.dataset.artist).toLowerCase().includes(query);
+        list.appendChild(row);
+    }
 }
 function onSubmit(event: Event) {
     const form = event.target as HTMLFormElement;
@@ -939,6 +1074,12 @@ function onSubmit(event: Event) {
             prefs.accent = val("accent"); prefs.intensity = Number(val("intensity")); prefs.transparency = Number(val("transparency"));
             prefs.border = Number(val("border")); prefs.glow = f.has("glow"); prefs.font = val("font");
             prefs.fontSize = Number(val("fontSize")); prefs.scanlines = Number(val("scanlines")); prefs.density = val("density");
+        } else if (activeSettingsTab === "Audio") {
+            prefs.volume = Math.max(0, Math.min(1, Number(val("volume")) / 100));
+            prefs.muted = f.has("muted"); prefs.shuffle = f.has("shuffle"); prefs.repeatMode = val("repeatMode");
+            prefs.repeat = prefs.repeatMode === "track";
+            if (audio) { audio.volume = prefs.volume; audio.muted = prefs.muted; }
+            renderPlayer();
         } else if (activeSettingsTab === "Discord wallpaper") {
             prefs.discordBackground = val("discordBackground"); prefs.discordDim = Number(val("discordDim")); prefs.discordPosition = val("discordPosition");
             prefs.dashboardBackground = val("dashboardBackground"); prefs.dashboardDim = Number(val("dashboardDim"));
@@ -951,7 +1092,8 @@ function onSubmit(event: Event) {
             prefs.eventReminders = f.has("eventReminders");
         } else if (activeSettingsTab === "Destinations") {
             prefs.mainTitle = val("mainTitle"); prefs.subtitle = val("subtitle"); prefs.destination = val("destination"); prefs.mainArt = val("mainArt");
-            prefs.discordUrl = val("discordUrl"); prefs.cityArt = val("cityArt"); prefs.cityAlt = val("cityAlt"); renderCity();
+            prefs.discordUrl = val("discordUrl"); prefs.cityArt = val("cityArt"); prefs.cityAlt = val("cityAlt");
+            prefs.cityExtras = f.getAll("cityExtras").map(String).slice(0, 20); renderCity();
         }
         save(); void updateDiscordBackground(); applyAppearance(); renderZones(new Date()); closeModal(); notify("Settings saved");
     }
@@ -969,7 +1111,7 @@ export function tickFeatures(now: Date) {
         upcoming.dataset.date = next.event.date;
     }
     if (prefs.slideshow && prefs.animations && !matchMedia("(prefers-reduced-motion: reduce)").matches && Date.now() - lastSlide > prefs.interval * 1000) stepArt(1);
-    if (prefs.cityRotate && Date.now() - lastCity > 30000) { prefs.city = (prefs.city + 1) % 2; lastCity = Date.now(); renderCity(); }
+    if (prefs.cityRotate && Date.now() - lastCity > 30000) { prefs.city = (prefs.city + 1) % cities().length; lastCity = Date.now(); renderCity(); }
 }
 export function mountFeatures(host: HTMLElement, close: () => void) {
     unmountFeatures(true);
@@ -991,7 +1133,7 @@ export function mountFeatures(host: HTMLElement, close: () => void) {
     q(".reze-topline")?.insertAdjacentHTML("beforeend", '<div class="reze-top-actions"><button data-action="layout">Layout</button><button data-action="settings">Settings</button><button class="reze-command-trigger" data-action="command-home" title="Command palette">Ctrl K</button></div>');
     const discord = q(".reze-discord-mark");
     if (discord) discord.insertAdjacentHTML("beforeend", '<div class="reze-discord-status"><span>VENCORD CLIENT</span><button data-action="discord">Open Discord ↗</button></div>');
-    q(".reze-city .reze-panel-head")?.insertAdjacentHTML("beforeend", '<span><button data-action="city-next" aria-label="Previous city">‹</button><button data-action="city-next" aria-label="Next city">›</button><button data-action="city-toggle" aria-label="Toggle city rotation">Auto</button></span>');
+    q(".reze-city .reze-panel-head")?.insertAdjacentHTML("beforeend", '<span><button data-action="city-prev" aria-label="Previous city">‹</button><button data-action="city-next" aria-label="Next city">›</button><button data-action="city-toggle" aria-label="Toggle city rotation">Auto</button></span>');
     q(".reze-city-art")?.insertAdjacentHTML("beforeend", '<span class="reze-city-label" data-city-name></span>');
     q(".reze-log .reze-panel-head")?.insertAdjacentHTML("beforeend", '<span><button data-action="log-details">Details</button> <button data-action="clear-log">Clear</button></span>');
     q(".reze-links .reze-panel-head")?.insertAdjacentHTML("beforeend", '<button data-action="shortcuts" aria-label="Manage shortcuts">Edit</button>');
@@ -1024,6 +1166,10 @@ export function mountFeatures(host: HTMLElement, close: () => void) {
             if (!blob || generation !== thisGeneration) return;
             urls.set(art.id, URL.createObjectURL(blob)); applyAppearance();
         }).catch(() => notify("Artwork storage is unavailable."));
+        void media<Blob>("thumb-" + art.id).then(blob => {
+            if (!blob || generation !== thisGeneration) return;
+            thumbnails.set(art.id, URL.createObjectURL(blob));
+        }).catch(() => undefined);
     }
 }
 export function unmountFeatures(preserveAudio = false) {
@@ -1043,7 +1189,9 @@ export function unmountFeatures(preserveAudio = false) {
         if (audioUrl) URL.revokeObjectURL(audioUrl);
         if (coverUrl) URL.revokeObjectURL(coverUrl);
         audioUrl = ""; coverUrl = ""; currentTrack = "";
+        playedTracks.clear();
     }
     urls.forEach(url => URL.revokeObjectURL(url)); urls.clear();
+    thumbnails.forEach(url => URL.revokeObjectURL(url)); thumbnails.clear();
     root = undefined; closeDashboard = undefined;
 }

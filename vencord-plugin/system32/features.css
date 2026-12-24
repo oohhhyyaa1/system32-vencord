@@ -174,3 +174,23 @@
     color: var(--reze-muted); background: #1b1018; border: 1px solid var(--reze-line);
     font: 500 10px "Inter", "Segoe UI", sans-serif;
 }
+#reze-dashboard, #reze-dashboard * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+#reze-dashboard::-webkit-scrollbar, #reze-dashboard *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+#reze-dashboard .reze-gallery-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+#reze-dashboard .reze-gallery-filters select { flex: 1 1 130px; }
+#reze-dashboard .reze-panel { border-radius: 2px; }
+#reze-dashboard .reze-dialog-body { overscroll-behavior: contain; }
+#reze-dashboard .reze-dialog button:hover { border-color: var(--reze-accent); }
+#reze-dashboard .reze-gallery-filters { position: sticky; top: -14px; z-index: 2; padding: 5px 0; background: #120d13; }
+#reze-dashboard .reze-gallery-filters select { color: var(--reze-text); }
+#reze-dashboard .reze-list-row .reze-thumb { flex: 0 0 48px; border-radius: 2px; }
+#reze-dashboard [data-gallery-list] { gap: 3px; }
+#reze-dashboard [hidden] { display: none !important; }
+#reze-dashboard .reze-link-grid { overflow: auto; }

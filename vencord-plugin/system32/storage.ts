@@ -29,6 +29,21 @@ export async function validateMedia(file: File, kind: "image" | "audio") {
     }
 }
 
+/** Make a small gallery preview while retaining the original in media storage. */
+export async function imageThumbnail(file: Blob): Promise<Blob | undefined> {
+    const bitmap = await createImageBitmap(file);
+    try {
+        const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        return await new Promise<Blob | undefined>(resolve => canvas.toBlob(blob => resolve(blob || undefined), "image/webp", .78));
+    } finally { bitmap.close(); }
+}
+
 export async function media<T>(id: string, value?: Blob | null): Promise<T | undefined> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open("reze-local-media", 1);
