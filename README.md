@@ -2,6 +2,16 @@
 
 A cinematic, crimson anime dashboard for Vencord. System32 opens inside Discord and keeps the original REZE identity, with a responsive grid, local artwork and Three.js motion.
 
+## Screenshots
+
+### REZE dashboard
+
+![REZE dashboard with crimson artwork, audio controls, calendar, system log and resource monitor](screenshots/reze-redesign-preview.png)
+
+### Discord wallpaper preview
+
+![Discord Friends view with the crimson anime wallpaper](screenshots/system32-friends-empty-preview.png)
+
 ## Features
 
 - Character gallery, daily feature, favorites, slideshow and local artwork uploads.
